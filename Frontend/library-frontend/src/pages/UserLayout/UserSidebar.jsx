@@ -1,32 +1,36 @@
-import { Box, Drawer } from '@mui/material';
-import SidebarDrawer from './SidebarDrawer';
 
-const drawerWidth = 240;
-const UserSidebar = () => {
+import { Box, Drawer } from "@mui/material";
+import SidebarDrawer from "./SidebarDrawer";
+
+const UserSidebar = ({
+    sidebarOpen,
+    handleDrawerClose,
+    drawerWidth
+}) => {
     return (
-        <Box component={"nav"} sx={{ width: { md: drawerWidth }, flexShrink: { md: 0 } }} >
+        <Box component="nav">
 
-            {/* Desktop Drawer */}
-            <Drawer variant='permanent'
+            {/* Mobile and Desktop Drawer */}
+            <Drawer
+                variant="temporary"
+                open={sidebarOpen}
+                onClose={handleDrawerClose}
+                ModalProps={{
+                    keepMounted: true,
+                }}
                 sx={{
-                    display: { xs: "none", md: "block" },
                     "& .MuiDrawer-paper": {
                         boxSizing: "border-box",
                         width: drawerWidth,
                         border: "none",
                     },
                 }}
-                open={true}
             >
-                <SidebarDrawer />
-
-
-
+                <SidebarDrawer onNavigate={handleDrawerClose} />
             </Drawer>
 
-
         </Box>
-    )
-}
+    );
+};
 
-export default UserSidebar
+export default UserSidebar;

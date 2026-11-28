@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 
 import {
@@ -14,6 +15,8 @@ import {
     Typography
 } from "@mui/material";
 
+import { useTheme } from "@mui/material/styles";
+
 import {
     Bookmark,
     Edit,
@@ -26,8 +29,8 @@ import {
 
 import "./Profile.css";
 
-
 const Profile = () => {
+    const theme = useTheme();
 
     const [isEditing, setIsEditing] = useState(false);
 
@@ -44,26 +47,19 @@ const Profile = () => {
 
     const [snackbar, setSnackbar] = useState(false);
 
-
     // Profile Information Update
     const handleChange = (e) => {
-
         setProfile({
             ...profile,
             [e.target.name]: e.target.value
         });
-
     };
-
 
     // Save Profile
     const handleSave = () => {
-
         setIsEditing(false);
         setSnackbar(true);
-
     };
-
 
     // Statistics
     const statistics = [
@@ -93,33 +89,70 @@ const Profile = () => {
         }
     ];
 
+    const recentActivity = [
+        {
+            title: "The Great Gatsby",
+            author: "F. Scott Fitzgerald",
+            status: "Currently Reading",
+            color: "success"
+        },
+        {
+            title: "Atomic Habits",
+            author: "James Clear",
+            status: "Returned",
+            color: "default"
+        },
+        {
+            title: "Rich Dad Poor Dad",
+            author: "Robert Kiyosaki",
+            status: "Returned",
+            color: "default"
+        }
+    ];
+
+    const cardStyle = {
+        bgcolor: "background.paper",
+        color: "text.primary",
+        borderColor: "divider"
+    };
 
     return (
-
-        <Box className="profile-page">
-
+        <Box
+            className="profile-page"
+            sx={{
+                bgcolor: "background.default",
+                color: "text.primary"
+            }}
+        >
             {/* PROFILE HEADER */}
 
-            <Paper className="profile-banner">
-
+            <Paper
+                className="profile-banner"
+                sx={{
+                    ...cardStyle,
+                    background: theme.palette.mode === "light"
+                        ? "linear-gradient(135deg, #ffffff 0%, #eef2ff 100%)"
+                        : "linear-gradient(135deg, #1e293b 0%, #252044 100%)"
+                }}
+            >
                 <Box className="profile-banner-content">
-
                     <Avatar className="profile-avatar">
                         {profile.name.charAt(0).toUpperCase()}
                     </Avatar>
 
                     <Box className="profile-user-details">
-
-                        <Typography variant="h4">
+                        <Typography
+                            variant="h4"
+                            sx={{ color: "text.primary" }}
+                        >
                             {profile.name}
                         </Typography>
 
-                        <Typography>
+                        <Typography sx={{ color: "text.secondary" }}>
                             {profile.email}
                         </Typography>
 
                         <Box className="profile-badges">
-
                             <Chip
                                 label="Active Member"
                                 color="success"
@@ -129,12 +162,10 @@ const Profile = () => {
                             <Chip
                                 label="LibraryHub Member"
                                 size="small"
+                                variant="outlined"
                             />
-
                         </Box>
-
                     </Box>
-
                 </Box>
 
                 <Button
@@ -145,28 +176,25 @@ const Profile = () => {
                 >
                     {isEditing ? "Cancel" : "Edit Profile"}
                 </Button>
-
             </Paper>
-
 
             {/* LIBRARY STATISTICS */}
 
             <Typography
                 variant="h5"
                 className="profile-section-title"
+                sx={{ color: "text.primary" }}
             >
                 My Library Statistics
             </Typography>
 
-
             <Grid container spacing={2}>
-
                 {statistics.map((item, index) => (
-
                     <Grid item xs={12} sm={6} md={3} key={index}>
-
-                        <Paper className="profile-stat-card">
-
+                        <Paper
+                            className="profile-stat-card"
+                            sx={cardStyle}
+                        >
                             <Box
                                 className="profile-stat-icon"
                                 sx={{
@@ -178,51 +206,57 @@ const Profile = () => {
                             </Box>
 
                             <Box>
-                                <Typography className="profile-stat-value">
+                                <Typography
+                                    className="profile-stat-value"
+                                    sx={{ color: "text.primary" }}
+                                >
                                     {item.value}
                                 </Typography>
 
-                                <Typography className="profile-stat-title">
+                                <Typography
+                                    className="profile-stat-title"
+                                    sx={{ color: "text.secondary" }}
+                                >
                                     {item.title}
                                 </Typography>
                             </Box>
-
                         </Paper>
-
                     </Grid>
-
                 ))}
-
             </Grid>
-
 
             {/* PERSONAL INFORMATION */}
 
             <Box className="profile-content-grid">
-
-                <Paper className="profile-information-card">
-
+                <Paper
+                    className="profile-information-card"
+                    sx={cardStyle}
+                >
                     <Box className="profile-card-header">
-
                         <Box>
                             <Typography variant="h6" fontWeight={700}>
                                 Personal Information
                             </Typography>
 
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography
+                                variant="body2"
+                                color="text.secondary"
+                            >
                                 Manage your personal details.
                             </Typography>
                         </Box>
 
-                        <Person sx={{ color: "#6366f1", fontSize: 28 }} />
-
+                        <Person
+                            sx={{
+                                color: "primary.main",
+                                fontSize: 28
+                            }}
+                        />
                     </Box>
 
                     <Divider sx={{ my: 3 }} />
 
-
                     <Box className="profile-form-grid">
-
                         <TextField
                             label="Full Name"
                             name="name"
@@ -282,12 +316,9 @@ const Profile = () => {
                             disabled={!isEditing}
                             fullWidth
                         />
-
                     </Box>
 
-
                     {isEditing && (
-
                         <Button
                             variant="contained"
                             startIcon={<Save />}
@@ -296,41 +327,44 @@ const Profile = () => {
                         >
                             Save Changes
                         </Button>
-
                     )}
-
                 </Paper>
-
 
                 {/* MEMBERSHIP INFORMATION */}
 
-                <Paper className="profile-information-card">
-
+                <Paper
+                    className="profile-information-card"
+                    sx={cardStyle}
+                >
                     <Box className="profile-card-header">
-
                         <Box>
                             <Typography variant="h6" fontWeight={700}>
                                 Membership Information
                             </Typography>
 
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography
+                                variant="body2"
+                                color="text.secondary"
+                            >
                                 Your library membership details.
                             </Typography>
                         </Box>
 
                         <LocalLibrary
-                            sx={{ color: "#6366f1", fontSize: 28 }}
+                            sx={{
+                                color: "primary.main",
+                                fontSize: 28
+                            }}
                         />
-
                     </Box>
 
                     <Divider sx={{ my: 3 }} />
 
-
                     <Box className="membership-details">
-
-                        <Box className="membership-item">
-
+                        <Box
+                            className="membership-item"
+                            sx={{ borderColor: "divider" }}
+                        >
                             <Typography color="text.secondary">
                                 Member ID
                             </Typography>
@@ -338,12 +372,12 @@ const Profile = () => {
                             <Typography fontWeight={600}>
                                 {profile.memberId}
                             </Typography>
-
                         </Box>
 
-
-                        <Box className="membership-item">
-
+                        <Box
+                            className="membership-item"
+                            sx={{ borderColor: "divider" }}
+                        >
                             <Typography color="text.secondary">
                                 Membership Date
                             </Typography>
@@ -351,12 +385,12 @@ const Profile = () => {
                             <Typography fontWeight={600}>
                                 {profile.membershipDate}
                             </Typography>
-
                         </Box>
 
-
-                        <Box className="membership-item">
-
+                        <Box
+                            className="membership-item"
+                            sx={{ borderColor: "divider" }}
+                        >
                             <Typography color="text.secondary">
                                 Account Status
                             </Typography>
@@ -366,12 +400,12 @@ const Profile = () => {
                                 color="success"
                                 size="small"
                             />
-
                         </Box>
 
-
-                        <Box className="membership-item">
-
+                        <Box
+                            className="membership-item"
+                            sx={{ borderColor: "divider" }}
+                        >
                             <Typography color="text.secondary">
                                 Membership Type
                             </Typography>
@@ -379,65 +413,52 @@ const Profile = () => {
                             <Typography fontWeight={600}>
                                 Standard Member
                             </Typography>
-
                         </Box>
-
                     </Box>
-
                 </Paper>
-
             </Box>
-
 
             {/* RECENT ACTIVITY */}
 
-            <Paper className="profile-activity-card">
-
+            <Paper
+                className="profile-activity-card"
+                sx={cardStyle}
+            >
                 <Box className="profile-card-header">
-
                     <Box>
                         <Typography variant="h6" fontWeight={700}>
                             Recent Reading Activity
                         </Typography>
 
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography
+                            variant="body2"
+                            color="text.secondary"
+                        >
                             Your recently borrowed books.
                         </Typography>
                     </Box>
 
-                    <History sx={{ color: "#6366f1", fontSize: 28 }} />
-
+                    <History
+                        sx={{
+                            color: "primary.main",
+                            fontSize: 28
+                        }}
+                    />
                 </Box>
 
                 <Divider sx={{ my: 2 }} />
 
-
-                {[
-                    {
-                        title: "The Great Gatsby",
-                        author: "F. Scott Fitzgerald",
-                        status: "Currently Reading",
-                        color: "success"
-                    },
-                    {
-                        title: "Atomic Habits",
-                        author: "James Clear",
-                        status: "Returned",
-                        color: "default"
-                    },
-                    {
-                        title: "Rich Dad Poor Dad",
-                        author: "Robert Kiyosaki",
-                        status: "Returned",
-                        color: "default"
-                    }
-                ].map((book, index) => (
-
-                    <Box className="profile-activity-item" key={index}>
-
+                {recentActivity.map((book, index) => (
+                    <Box
+                        className="profile-activity-item"
+                        key={index}
+                        sx={{ borderColor: "divider" }}
+                    >
                         <Avatar
                             sx={{
-                                bgcolor: "#eef2ff",
+                                bgcolor: theme.palette.mode === "light"
+                                    ? "#eef2ff"
+                                    : "rgba(99, 102, 241, 0.18)",
                                 color: "#6366f1"
                             }}
                         >
@@ -445,7 +466,6 @@ const Profile = () => {
                         </Avatar>
 
                         <Box className="profile-activity-details">
-
                             <Typography fontWeight={600}>
                                 {book.title}
                             </Typography>
@@ -456,7 +476,6 @@ const Profile = () => {
                             >
                                 {book.author}
                             </Typography>
-
                         </Box>
 
                         <Chip
@@ -464,13 +483,9 @@ const Profile = () => {
                             color={book.color}
                             size="small"
                         />
-
                     </Box>
-
                 ))}
-
             </Paper>
-
 
             {/* SUCCESS MESSAGE */}
 
@@ -487,11 +502,8 @@ const Profile = () => {
                     Profile updated successfully!
                 </Alert>
             </Snackbar>
-
         </Box>
-
     );
-
 };
 
 export default Profile;

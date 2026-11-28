@@ -1,114 +1,211 @@
-import { AccessAlarm, Book, CalendarMonth, CheckCircle, Close, HourglassBottom } from "@mui/icons-material";
-import { Divider } from "@mui/material";
+
+import {
+    AccessAlarm,
+    Book,
+    CalendarMonth,
+    CheckCircle,
+    Close,
+    HourglassBottom,
+} from "@mui/icons-material";
+
+import {
+    Box,
+    Divider,
+    Paper,
+    Typography,
+} from "@mui/material";
+
+import { useTheme } from "@mui/material/styles";
 import { getStatusColor } from "./getStatusColor";
 
 const MyReservationCard = ({ reservation }) => {
+    const theme = useTheme();
+    const isDark = theme.palette.mode === "dark";
 
     const statusColors = getStatusColor(reservation.status);
 
-
     const getStatusIcon = (status) => {
-        const iconClass = "w-5 h-5";
         const icons = {
-            PENDING: <HourglassBottom className={iconClass} />,
-            AVAILABLE: <CalendarMonth className={iconClass} />,
-            FULFILLED: <CheckCircle className={iconClass} />,
-            CANCELLED: <Close className={iconClass} />,
-            EXPIRED: <AccessAlarm className={iconClass} />,
+            PENDING: <HourglassBottom />,
+            AVAILABLE: <CalendarMonth />,
+            FULFILLED: <CheckCircle />,
+            CANCELLED: <Close />,
+            EXPIRED: <AccessAlarm />,
         };
-        return icons[status] || <AccessAlarm className={iconClass} />;
+
+        return icons[status] || <AccessAlarm />;
     };
 
+    const timelineItems = [
+        {
+            date: reservation.reservedAt,
+            label: "Reserved",
+            icon: <AccessAlarm />,
+            color: theme.palette.text.secondary,
+        },
+        ...(reservation.availableAt
+            ? [{
+                date: reservation.availableAt,
+                label: "Available",
+                icon: <CalendarMonth />,
+                color: "#16a34a",
+            }]
+            : []),
+        ...(reservation.fulfilledAt
+            ? [{
+                date: reservation.fulfilledAt,
+                label: "Fulfilled",
+                icon: <CheckCircle />,
+                color: "#3b82f6",
+            }]
+            : []),
+    ];
+
     return (
-        <div className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-300 
-            hover:-translate-y-1 overflow-hidden border border-gray-100 " >
-
+        <Paper
+            elevation={0}
+            sx={{
+                height: "100%",
+                overflow: "hidden",
+                borderRadius: 3,
+                bgcolor: "background.paper",
+                color: "text.primary",
+                border: 1,
+                borderColor: "divider",
+                boxShadow: isDark
+                    ? "0 4px 12px rgba(0,0,0,0.2)"
+                    : "0 4px 12px rgba(0,0,0,0.05)",
+                transition: "all 0.3s ease",
+                "&:hover": {
+                    transform: "translateY(-5px)",
+                    boxShadow: isDark
+                        ? "0 10px 25px rgba(0,0,0,0.35)"
+                        : "0 10px 25px rgba(0,0,0,0.12)",
+                },
+            }}
+        >
             {/* Status Banner */}
-            <div className={`bg-gradient-to-r ${statusColors.gradient} p-4 px-4 py-3 flex items-center justify-between`} >
+            <Box
+                sx={{
+                    p: 1.5,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1,
+                    background: isDark
+                        ? `linear-gradient(90deg, ${statusColors.dark}, ${statusColors.main})`
+                        : `linear-gradient(90deg, ${statusColors.light}, ${statusColors.light})`,
+                    color: isDark ? "#ffffff" : statusColors.dark,
+                }}
+            >
+                {getStatusIcon(reservation.status)}
 
-                <div className="flex items-center gap-2" >
-                    <span>{getStatusIcon(reservation.status)}</span>
-                    <span className={` ${statusColors.text} font-bold text-sm uppercase tracking-wider`}>{reservation.status}</span>
-                </div>
+                <Typography
+                    variant="body2"
+                    fontWeight={700}
+                    letterSpacing={1}
+                    textTransform="uppercase"
+                >
+                    {reservation.status}
+                </Typography>
+            </Box>
 
-            </div>
-
-
-            <div className="p-6" >
+            <Box sx={{ p: 3 }}>
                 {/* Book Header */}
-                <div className="mb-4" >
-                    <div className="flex items-center gap-3 mb-2" >
+                <Box sx={{ mb: 3 }}>
+                    <Box
+                        sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 2,
+                            mb: 2,
+                        }}
+                    >
+                        <Box
+                            sx={{
+                                p: 1.5,
+                                borderRadius: 2,
+                                background:
+                                    "linear-gradient(135deg, #6366f1, #9333ea)",
+                                color: "#ffffff",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                            }}
+                        >
+                            <Book />
+                        </Box>
 
-                        <div className="p-3 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 shadow-lg" >
-                            <Book className="w-6 h-6 text-white" />
-                        </div>
+                        <Box>
+                            <Typography
+                                variant="caption"
+                                color="text.secondary"
+                                fontWeight={600}
+                            >
+                                BOOK ID
+                            </Typography>
 
-                        <div>
-                            <p>Book Id : </p>
-                            <h3>#{reservation.bookId}</h3>
-                        </div>
+                            <Typography fontWeight={700}>
+                                #{reservation.bookId}
+                            </Typography>
+                        </Box>
+                    </Box>
 
-                    </div>
+                    <Typography
+                        variant="h6"
+                        fontWeight={700}
+                        sx={{ lineHeight: 1.4 }}
+                    >
+                        {reservation.bookTitle}
+                    </Typography>
+                </Box>
 
-                    <p>{reservation.bookTitle}</p>
-
-                </div>
-
-                <Divider />
+                <Divider sx={{ borderColor: "divider" }} />
 
                 {/* Timeline */}
-                <div className="space-y-3 mt-4" >
-                    <div className="flex items-center gap-2" >
-                        <AccessAlarm className="w-4 h-4 text-gray-400 mt-0.5" />
-                        <div>
-                            <p className="text-xs font-semibold text-gray-500 uppercase " >
-                                Reserved
-                            </p>
-                            <p className="text-sm font-semibold text-gray-700">
-                                {reservation.reservedAt}
-                            </p>
-                        </div>
-                    </div>
-                </div>
+                <Box sx={{ mt: 3, display: "flex", flexDirection: "column", gap: 2 }}>
+                    {timelineItems.map((item) => (
+                        <Box
+                            key={item.label}
+                            sx={{
+                                display: "flex",
+                                alignItems: "flex-start",
+                                gap: 1.5,
+                            }}
+                        >
+                            <Box
+                                sx={{
+                                    color: item.color,
+                                    display: "flex",
+                                    mt: 0.3,
+                                }}
+                            >
+                                {item.icon}
+                            </Box>
 
-                {reservation.availableAt && (
-                    <div className="flex items-start gap-2" >
-                        <CalendarMonth className="w-4 h-4 text-green-500 mt-0.5" />
-                        <div>
-                            <p className="text-xs font-semibold text-green-600 uppercase" >
-                                Available
-                            </p>
-                            <p className="text-sm font-semibold text-green-700" >
-                                {reservation.availableAt}
-                            </p>
-                        </div>
+                            <Box>
+                                <Typography
+                                    variant="caption"
+                                    fontWeight={700}
+                                    color="text.secondary"
+                                    textTransform="uppercase"
+                                >
+                                    {item.label}
+                                </Typography>
 
-                    </div>
-                )}
-
-                {reservation.fulfilledAt && (
-                    <div className="flex items-start gap-2" >
-                        <CheckCircle className="w-4 h-4 text-blue-500 mt-0.5" />
-                        <div>
-                            <p className="text-xs font-semibold text-blue-600 uppercase" >
-                                Fulfilled
-                            </p>
-                            <p className="text-sm font-semibold text-blue-700" >
-                                {reservation.fulfilledAt}
-                            </p>
-                        </div>
-
-                    </div>
-                )}
-
-
-            </div>
-
-
-
-        </div>
+                                <Typography
+                                    variant="body2"
+                                    fontWeight={600}
+                                    color="text.primary"
+                                >
+                                    {item.date}
+                                </Typography>
+                            </Box>
+                        </Box>
+                    ))}
+                </Box>
+            </Box>
+        </Paper>
     );
-
 };
 
-export default MyReservationCard
+export default MyReservationCard;

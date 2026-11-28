@@ -1,16 +1,13 @@
+
 /* Main Page */
 
 .subscription-page {
     padding: 20px;
     min-height: 100vh;
-
-    background: linear-gradient(
-        135deg,
-        #f8fafc 0%,
-        #eef2ff 100%
-    );
+    background: var(--subscription-bg);
+    color: var(--subscription-text);
+    transition: background 0.3s ease, color 0.3s ease;
 }
-
 
 /* Header */
 
@@ -22,12 +19,7 @@
 }
 
 .subscription-header h4 {
-    background: linear-gradient(
-        135deg,
-        #6366f1,
-        #9333ea
-    );
-
+    background: linear-gradient(135deg, #6366f1, #9333ea);
     background-clip: text;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -36,41 +28,27 @@
 .subscription-header-icon {
     width: 52px;
     height: 52px;
-
     display: flex;
     align-items: center;
     justify-content: center;
-
     border-radius: 14px;
-
     color: white;
-
-    background: linear-gradient(
-        135deg,
-        #6366f1,
-        #9333ea
-    );
-
+    background: linear-gradient(135deg, #6366f1, #9333ea);
     font-size: 28px;
 }
-
 
 /* Current Subscription */
 
 .current-subscription {
     padding: 28px;
-
     border-radius: 18px !important;
-
     color: white !important;
-
     background: linear-gradient(
         120deg,
         #1e293b,
         #4338ca,
         #7e22ce
     ) !important;
-
     box-shadow: 0 10px 30px rgba(99, 102, 241, 0.2) !important;
 }
 
@@ -90,14 +68,11 @@
 .current-plan-icon {
     width: 60px;
     height: 60px;
-
     display: flex;
     align-items: center;
     justify-content: center;
-
     border-radius: 15px;
-
-    background: rgba(255,255,255,0.15);
+    background: rgba(255, 255, 255, 0.15);
 }
 
 .current-plan-icon svg {
@@ -133,16 +108,11 @@
     font-size: 14px;
 }
 
-
 /* Pricing Header */
 
 .pricing-header {
     text-align: center;
     margin: 45px 0 30px;
-}
-
-.pricing-header h5 {
-    color: #1e293b;
 }
 
 .billing-toggle {
@@ -153,7 +123,6 @@
     margin-top: 20px;
     flex-wrap: wrap;
 }
-
 
 /* Subscription Cards */
 
@@ -167,21 +136,18 @@
 .subscription-plan-card {
     padding: 25px;
     position: relative;
-
     display: flex;
     flex-direction: column;
-
     border-radius: 16px !important;
-    border: 1px solid #e2e8f0;
-
-    box-shadow: 0 5px 20px rgba(15, 23, 42, 0.05) !important;
-
+    border: 1px solid var(--subscription-border);
+    background: var(--subscription-paper) !important;
+    color: var(--subscription-text);
+    box-shadow: var(--subscription-shadow) !important;
     transition: all 0.3s ease;
 }
 
 .subscription-plan-card:hover {
     transform: translateY(-6px);
-
     box-shadow: 0 12px 30px rgba(99, 102, 241, 0.12) !important;
 }
 
@@ -193,7 +159,6 @@
     position: absolute;
     top: -13px;
     right: 20px;
-
     color: white !important;
     background: linear-gradient(
         135deg,
@@ -222,10 +187,6 @@
     margin-top: 20px;
 }
 
-.plan-price h3 {
-    color: #1e293b;
-}
-
 .plan-features {
     display: flex;
     flex-direction: column;
@@ -246,7 +207,7 @@
 }
 
 .plan-feature p {
-    color: #475569;
+    color: var(--subscription-feature-text);
 }
 
 .plan-action {
@@ -258,7 +219,6 @@
     border-radius: 9px;
     text-transform: none;
     font-weight: 600;
-
     background: linear-gradient(
         135deg,
         #6366f1,
@@ -266,17 +226,24 @@
     );
 }
 
+.plan-action button:hover {
+    background: linear-gradient(
+        135deg,
+        #4f46e5,
+        #7e22ce
+    );
+}
 
 /* Billing History */
 
 .billing-history {
     margin-top: 35px;
     padding: 25px;
-
     border-radius: 15px !important;
-    border: 1px solid #e2e8f0;
-
-    box-shadow: 0 5px 20px rgba(15, 23, 42, 0.04) !important;
+    border: 1px solid var(--subscription-border);
+    background: var(--subscription-paper) !important;
+    color: var(--subscription-text);
+    box-shadow: var(--subscription-shadow) !important;
 }
 
 .billing-header {
@@ -287,20 +254,26 @@
 }
 
 .billing-history .MuiTableHead-root {
-    background: #f8fafc;
+    background: var(--subscription-table-header);
+}
+
+.billing-history .MuiTableCell-root {
+    color: var(--subscription-text);
+    border-color: var(--subscription-border);
 }
 
 .billing-history .MuiTableCell-head {
     font-weight: 700;
-    color: #475569;
     white-space: nowrap;
 }
 
+.billing-history .MuiTableRow-hover:hover {
+    background: var(--subscription-table-header);
+}
 
 /* Responsive */
 
 @media (max-width: 1000px) {
-
     .subscription-plans {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -308,12 +281,9 @@
     .subscription-details-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-
 }
 
-
 @media (max-width: 650px) {
-
     .subscription-page {
         padding: 12px;
     }
@@ -346,4 +316,7 @@
         padding: 15px;
     }
 
+    .billing-history .MuiTableContainer-root {
+        overflow-x: auto;
+    }
 }

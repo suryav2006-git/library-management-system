@@ -1,35 +1,31 @@
 export const getStatusColor = (status) => {
     const colors = {
         PENDING: {
-            bg: "bg-yellow-50",
-            text: "text-yellow-800",
-            border: "border-yellow-200",
-            gradient: "from-yellow-100 to-yellow-200"
+            main: "#d97706",
+            light: "#fef3c7",
+            dark: "#78350f",
         },
         AVAILABLE: {
-            bg: "bg-green-50",
-            text: "text-green-800",
-            border: "border-green-200",
-            gradient: "from-green-100 to-green-200"
+            main: "#16a34a",
+            light: "#dcfce7",
+            dark: "#14532d",
         },
         FULFILLED: {
-            bg: "bg-blue-50",
-            text: "text-blue-800",
-            border: "border-blue-200",
-            gradient: "from-blue-100 to-blue-200"
+            main: "#2563eb",
+            light: "#dbeafe",
+            dark: "#1e3a8a",
         },
         CANCELLED: {
-            bg: "bg-red-50",
-            text: "text-red-800",
-            border: "border-red-200",
-            gradient: "from-red-100 to-red-200"
+            main: "#dc2626",
+            light: "#fee2e2",
+            dark: "#7f1d1d",
         },
         EXPIRED: {
-            bg: "bg-gray-50",
-            text: "text-gray-800",
-            border: "border-gray-200",
-            gradient: "from-gray-100 to-gray-200"
+            main: "#64748b",
+            light: "#e2e8f0",
+            dark: "#334155",
         },
     };
+
     return colors[status] || colors.EXPIRED;
 };

@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 
 import {
@@ -26,10 +27,13 @@ import {
     Security
 } from "@mui/icons-material";
 
+import { useAppTheme } from "../../theme/ThemeContext";
 import "./Settings.css";
 
 
 const Settings = () => {
+
+    const { mode, toggleTheme } = useAppTheme();
 
     const [activeTab, setActiveTab] = useState("profile");
 
@@ -45,10 +49,6 @@ const Settings = () => {
         dueDate: true,
         reservations: true,
         newBooks: false
-    });
-
-    const [appearance, setAppearance] = useState({
-        darkMode: false
     });
 
     const [security, setSecurity] = useState({
@@ -126,7 +126,7 @@ const Settings = () => {
                                 sx={{
                                     width: 90,
                                     height: 90,
-                                    bgcolor: "#6366f1",
+                                    bgcolor: "primary.main",
                                     fontSize: 35
                                 }}
                             >
@@ -274,24 +274,19 @@ const Settings = () => {
                                 </Typography>
 
                                 <Typography variant="body2" color="text.secondary">
-                                    Enable dark appearance.
+                                    Enable dark appearance throughout LibraryHub.
                                 </Typography>
                             </Box>
 
                             <Switch
-                                checked={appearance.darkMode}
-                                onChange={(e) =>
-                                    setAppearance({
-                                        ...appearance,
-                                        darkMode: e.target.checked
-                                    })
-                                }
+                                checked={mode === "dark"}
+                                onChange={toggleTheme}
                             />
 
                         </Box>
 
                         <Chip
-                            label={appearance.darkMode ? "Dark Mode Selected" : "Light Mode Selected"}
+                            label={mode === "dark" ? "Dark Mode Selected" : "Light Mode Selected"}
                             color="primary"
                             sx={{ mt: 3 }}
                         />
@@ -475,7 +470,8 @@ const Settings = () => {
                         <Divider sx={{ my: 3 }} />
 
                         <Paper className="support-card">
-                            <Help sx={{ fontSize: 45, color: "#6366f1" }} />
+
+                            <Help sx={{ fontSize: 45, color: "primary.main" }} />
 
                             <Typography variant="h6" sx={{ mt: 2 }}>
                                 LibraryHub Support
@@ -524,7 +520,13 @@ const Settings = () => {
                     </Typography>
                 </Box>
 
-                <Avatar sx={{ bgcolor: "#6366f1", width: 48, height: 48 }}>
+                <Avatar
+                    sx={{
+                        bgcolor: "primary.main",
+                        width: 48,
+                        height: 48
+                    }}
+                >
                     {profile.name.charAt(0).toUpperCase()}
                 </Avatar>
 
@@ -551,8 +553,7 @@ const Settings = () => {
 
                                 <Box
                                     key={item.id}
-                                    className={`settings-menu-item ${activeTab === item.id ? "active" : ""
-                                        }`}
+                                    className={`settings-menu-item ${activeTab === item.id ? "active" : ""}`}
                                     onClick={() => setActiveTab(item.id)}
                                 >
 

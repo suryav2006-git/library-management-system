@@ -1,128 +1,220 @@
-import { AccessAlarm, Book, CalendarToday } from "@mui/icons-material";
-import React from "react";
+import React, { useState } from "react";
+
+import {
+    AccessAlarm,
+    Book,
+    CalendarToday,
+} from "@mui/icons-material";
+
+import {
+    Box,
+    Typography,
+    Paper,
+    Grid,
+    Tabs,
+    Tab,
+} from "@mui/material";
+
+import { useTheme } from "@mui/material/styles";
+
 import MyReservationCard from "./MyReservationCard";
 import { myReservation } from "./reservation";
 import { tabs } from "./tabs";
 
 const MyReservation = () => {
+    const theme = useTheme();
 
-    const state = { total: 6, active: 2, available: 1 };
-    const [activeTab, setActiveTab] = React.useState(0);
+    const [activeTab, setActiveTab] = useState(0);
+
+    const stats = [
+        {
+            title: "Total Reservations",
+            value: myReservation.length,
+            icon: <Book />,
+            color: "#7c3aed",
+        },
+        {
+            title: "Active Reservations",
+            value: myReservation.filter(
+                (reservation) =>
+                    reservation.status === "PENDING" ||
+                    reservation.status === "AVAILABLE"
+            ).length,
+            icon: <AccessAlarm />,
+            color: "#f59e0b",
+        },
+        {
+            title: "Available Books",
+            value: myReservation.filter(
+                (reservation) => reservation.status === "AVAILABLE"
+            ).length,
+            icon: <CalendarToday />,
+            color: "#16a34a",
+        },
+    ];
+
+    const selectedStatus = tabs[activeTab].status;
+
+    const filteredReservations =
+        selectedStatus === "ALL"
+            ? myReservation
+            : myReservation.filter(
+                (reservation) => reservation.status === selectedStatus
+            );
 
     return (
-        <div className="min-h-screen py-8" >
+        <Box
+            sx={{
+                p: { xs: 2, md: 3 },
+                minHeight: "100vh",
+                bgcolor: "background.default",
+                color: "text.primary",
+            }}
+        >
+            {/* Header */}
+            <Box sx={{ mb: 4 }}>
+                <Typography variant="h4" fontWeight={700} gutterBottom>
+                    My Reservations
+                </Typography>
 
-            <div className="px-4 sm:px-6 lg:px-8" >
-                {/* Header */}
-                <div className="mb-8" >
+                <Typography color="text.secondary">
+                    Track and manage your book reservations.
+                </Typography>
+            </Box>
 
-                    <h1 className="text-4xl font-bold text-gray-900 mb-2 flex items-center space-x-3">
-                        <span className="bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent" >
-                            My Reservations
-                        </span>
-                    </h1>
-
-                    <p className="text-lg text-gray-600" >
-                        Manage and Track Your Book Reservations
-                    </p>
-
-                </div>
-
-                {/* State */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6" >
-
-                    {/* 1. Reservation */}
-                    <div className="bg-white rounded-xl p-6 shadow-lg hover:shadow-xl transition-shadow duration-300" >
-
-                        <div className="flex items-center justify-between" >
-                            <div>
-                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide" >Total Reservation</p>
-                                <p className="font-extrabold text-4xl text-gray-900 mt-1" >{state.total} </p>
-                            </div>
-
-                            <div className="p-4 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl shadow-lg" >
-                                <Book className="w-8 h-8 text-white" />
-                            </div>
-
-                        </div>
-
-                    </div>
-
-
-                    {/* 2. Active */}
-                    <div className="bg-white rounded-xl p-6 shadow-lg hover:shadow-xl transition-shadow duration-300" >
-
-                        <div className="flex items-center justify-between" >
-                            <div>
-                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide" >Active Reservation</p>
-                                <p className="font-extrabold text-4xl text-gray-900 mt-1" >{state.active} </p>
-                            </div>
-
-                            <div className="p-4 bg-gradient-to-br from-yellow-400 to-amber-500 rounded-xl shadow-lg" >
-                                <AccessAlarm className="w-8 h-8 text-white" />
-                            </div>
-
-                        </div>
-
-                    </div>
-
-
-                    {/* 3. Ready To Pickup */}
-                    <div className="bg-white rounded-xl p-6 shadow-lg hover:shadow-xl transition-shadow duration-300" >
-
-                        <div className="flex items-center justify-between" >
-                            <div>
-                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide" >Ready To Pickup</p>
-                                <p className="font-extrabold text-4xl text-gray-900 mt-1" >{state.available} </p>
-                            </div>
-
-                            <div className="p-4 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl shadow-lg" >
-                                <CalendarToday className="w-8 h-8 text-white" />
-                            </div>
-
-                        </div>
-
-                    </div>
-
-
-                </div>
-
-                {/* Tabs */}
-                <div className="bg-white rounded-xl shadow-lg mb-6 overflow-hidden " >
-                    <div className="flex border-b border-gray-200 " >
-
-                        {tabs.map((tab, index) =>
-                            <button
-                                onClick={() => setActiveTab(index)}
-                                key={index}
-                                className={`flex-1 px-6 py-4 font-semibold text-base flex items-center justify-center gap-2 transition-all ${activeTab === index
-                                    ? "text-indigo-600 border-b-4 border-indigo-600 bg-indigo-50"
-                                    : "text-gray-600 hover:bg-gray-50"
-                                    }`}
+            {/* Statistics */}
+            <Grid container spacing={2} sx={{ mb: 4 }}>
+                {stats.map((stat) => (
+                    <Grid item xs={12} sm={6} md={4} key={stat.title}>
+                        <Paper
+                            elevation={0}
+                            sx={{
+                                p: 3,
+                                borderRadius: 3,
+                                bgcolor: "background.paper",
+                                border: 1,
+                                borderColor: "divider",
+                                height: "100%",
+                            }}
+                        >
+                            <Box
+                                display="flex"
+                                alignItems="center"
+                                justifyContent="space-between"
+                                gap={2}
                             >
-                                {tab.icon}
-                                {tab.label}
-                            </button>
-                        )}
+                                <Box>
+                                    <Typography
+                                        color="text.secondary"
+                                        variant="body2"
+                                    >
+                                        {stat.title}
+                                    </Typography>
 
+                                    <Typography
+                                        variant="h4"
+                                        fontWeight={700}
+                                        sx={{ mt: 1 }}
+                                    >
+                                        {stat.value}
+                                    </Typography>
+                                </Box>
 
-                    </div>
+                                <Box
+                                    sx={{
+                                        width: 48,
+                                        height: 48,
+                                        borderRadius: 2,
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        bgcolor: `${stat.color}20`,
+                                        color: stat.color,
+                                    }}
+                                >
+                                    {stat.icon}
+                                </Box>
+                            </Box>
+                        </Paper>
+                    </Grid>
+                ))}
+            </Grid>
 
-                </div>
+            {/* Reservation Tabs */}
+            <Paper
+                elevation={0}
+                sx={{
+                    mb: 3,
+                    borderRadius: 3,
+                    bgcolor: "background.paper",
+                    border: 1,
+                    borderColor: "divider",
+                }}
+            >
+                <Tabs
+                    value={activeTab}
+                    onChange={(event, newValue) => setActiveTab(newValue)}
+                    variant="scrollable"
+                    scrollButtons="auto"
+                    allowScrollButtonsMobile
+                    sx={{
+                        px: 1,
+                        "& .MuiTab-root": {
+                            textTransform: "none",
+                            fontWeight: 600,
+                            minHeight: 60,
+                        },
+                    }}
+                >
+                    {tabs.map((tab) => (
+                        <Tab
+                            key={tab.status}
+                            icon={tab.icon}
+                            iconPosition="start"
+                            label={tab.label}
+                        />
+                    ))}
+                </Tabs>
+            </Paper>
 
-                {/* Content - Reservation List */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" >
-                    {myReservation.map((reservation) =>
-                        <MyReservationCard key={reservation.id} reservation={reservation} />
-                    )}
+            {/* Reservation Cards */}
+            {filteredReservations.length > 0 ? (
+                <Grid container spacing={3}>
+                    {filteredReservations.map((reservation) => (
+                        <Grid
+                            item
+                            xs={12}
+                            md={6}
+                            lg={4}
+                            key={reservation.id}
+                        >
+                            <MyReservationCard reservation={reservation} />
+                        </Grid>
+                    ))}
+                </Grid>
+            ) : (
+                <Paper
+                    elevation={0}
+                    sx={{
+                        p: 5,
+                        textAlign: "center",
+                        borderRadius: 3,
+                        bgcolor: "background.paper",
+                        border: 1,
+                        borderColor: "divider",
+                    }}
+                >
+                    <Typography variant="h6" fontWeight={600}>
+                        No Reservations Found
+                    </Typography>
 
-                </div>
+                    <Typography color="text.secondary" sx={{ mt: 1 }}>
+                        There are no reservations under this category.
+                    </Typography>
+                </Paper>
+            )}
+        </Box>
+    );
+};
 
-            </div>
-        </div>
-
-
-    )
-}
-
-export default MyReservation
+export default MyReservation;

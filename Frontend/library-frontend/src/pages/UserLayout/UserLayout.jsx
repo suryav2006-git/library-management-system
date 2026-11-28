@@ -1,3 +1,5 @@
+
+import { useState } from "react";
 import { Box, Toolbar } from "@mui/material";
 import { Outlet } from "react-router";
 import UserSidebar from "./UserSidebar";
@@ -6,28 +8,46 @@ import Navbar from "./Navbar";
 const drawerWidth = 280;
 
 const UserLayout = () => {
+    const [sidebarOpen, setSidebarOpen] = useState(true);
+
+    const handleDrawerToggle = () => {
+        setSidebarOpen((previous) => !previous);
+    };
+
+    const handleDrawerClose = () => {
+        setSidebarOpen(false);
+    };
+
     return (
-        <Box sx={{
-            display: "flex",
-            minHeight: "100vh",
-            bgcolor: "white",
-        }} >
+        <Box
+            sx={{
+                display: "flex",
+                minHeight: "100vh",
+                bgcolor: "background.default",
+                color: "text.primary",
+            }}
+        >
 
-            {/* App Bar */}
-            <Navbar />
+            <Navbar handleDrawerToggle={handleDrawerToggle} />
 
-            {/* Profile Menu */}
+            <UserSidebar
+                sidebarOpen={sidebarOpen}
+                handleDrawerClose={handleDrawerClose}
+                drawerWidth={drawerWidth}
+            />
 
-            {/* User Sidde bar */}
-            <UserSidebar />
-
-
-            {/* main content */}
-            <Box component="main" sx={{
-                flexGrow: 1, width: { md: `calc(100% - ${drawerWidth}px)` },
-                p: 2,
-                minHeight: "100vh"
-            }} >
+            <Box
+                component="main"
+                sx={{
+                    flexGrow: 1,
+                    width: sidebarOpen
+                        ? { xs: "100%", md: `calc(100% - ${drawerWidth}px)` }
+                        : "100%",
+                    p: 2,
+                    minHeight: "100vh",
+                    transition: "width 0.3s ease",
+                }}
+            >
                 <Toolbar />
                 <Box>
                     <Outlet />
@@ -35,7 +55,7 @@ const UserLayout = () => {
             </Box>
 
         </Box>
-    )
-}
+    );
+};
 
-export default UserLayout
+export default UserLayout;

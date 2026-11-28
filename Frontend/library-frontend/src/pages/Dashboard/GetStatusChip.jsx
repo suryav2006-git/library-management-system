@@ -32,6 +32,7 @@ const GetStatusChip = ({ status }) => {
             label={config.label}
             color={config.color}
             size="small"
+            variant="outlined"
             sx={{
                 fontWeight: 600,
                 fontSize: "0.7rem",

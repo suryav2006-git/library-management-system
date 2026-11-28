@@ -1,6 +1,6 @@
 
 import { AccessTime, ArrowForward } from "@mui/icons-material";
-import { Button, Chip } from "@mui/material";
+import { Box, Button, Chip, Typography } from "@mui/material";
 import GetStatusChip from "./GetStatusChip";
 
 const CurrentLoanCard = ({ loan }) => {
@@ -12,94 +12,169 @@ const CurrentLoanCard = ({ loan }) => {
         : loan.remainingDays;
 
     return (
-        <div className="
-            group
-            flex flex-col sm:flex-row
-            sm:items-center
-            justify-between
-            gap-4
-            w-full
-            p-4 sm:p-5
-            bg-white
-            border border-gray-200
-            rounded-xl
-            transition-all duration-300
-            hover:border-indigo-300
-            hover:shadow-lg hover:shadow-indigo-100/50
-        ">
+        <Box
+            className="group"
+            sx={{
+                display: "flex",
+                flexDirection: {
+                    xs: "column",
+                    sm: "row"
+                },
+                alignItems: {
+                    xs: "stretch",
+                    sm: "center"
+                },
+                justifyContent: "space-between",
+                gap: 2,
+                width: "100%",
+                p: {
+                    xs: 2,
+                    sm: 2.5
+                },
+                bgcolor: "background.paper",
+                color: "text.primary",
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: 3,
+                transition: "all 0.3s ease",
+                "&:hover": {
+                    borderColor: "primary.main",
+                    boxShadow: 3
+                }
+            }}
+        >
 
             {/* Book Information */}
-            <div className="flex items-center gap-4 min-w-0 flex-1">
+            <Box
+                sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 2,
+                    minWidth: 0,
+                    flex: 1
+                }}
+            >
 
                 {/* Book Cover */}
-                <div className="flex-shrink-0">
-
-                    <img
+                <Box sx={{ flexShrink: 0 }}>
+                    <Box
+                        component="img"
                         src={loan.bookCoverImage}
                         alt={loan.bookTitle}
-                        className="
-                            w-16 h-24
-                            sm:w-20 sm:h-28
-                            object-cover
-                            rounded-lg
-                            shadow-md
-                            transition-transform duration-300
-                            group-hover:scale-105
-                        "
+                        sx={{
+                            width: {
+                                xs: 64,
+                                sm: 80
+                            },
+                            height: {
+                                xs: 96,
+                                sm: 112
+                            },
+                            objectFit: "cover",
+                            borderRadius: 2,
+                            boxShadow: 2,
+                            transition: "transform 0.3s ease",
+                            ".group:hover &": {
+                                transform: "scale(1.05)"
+                            }
+                        }}
                     />
-
-                </div>
+                </Box>
 
                 {/* Book Details */}
-                <div className="min-w-0 flex-1">
+                <Box sx={{ minWidth: 0, flex: 1 }}>
 
-                    <h4 className="
-                        text-base sm:text-lg
-                        font-bold
-                        text-gray-900
-                        mb-1
-                        truncate
-                    ">
+                    <Typography
+                        component="h4"
+                        sx={{
+                            fontSize: {
+                                xs: "1rem",
+                                sm: "1.125rem"
+                            },
+                            fontWeight: 700,
+                            color: "text.primary",
+                            mb: 0.5,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap"
+                        }}
+                    >
                         {loan.bookTitle}
-                    </h4>
+                    </Typography>
 
-                    <p className="text-sm text-gray-500 mb-3 truncate">
+                    <Typography
+                        sx={{
+                            fontSize: "0.875rem",
+                            color: "text.secondary",
+                            mb: 1.5,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap"
+                        }}
+                    >
                         by {loan.bookAuthor}
-                    </p>
+                    </Typography>
 
                     {/* Loan Information */}
-                    <div className="flex flex-wrap items-center gap-2">
+                    <Box
+                        sx={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            alignItems: "center",
+                            gap: 1
+                        }}
+                    >
 
-                        <div className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-500">
-
+                        <Box
+                            sx={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 0.5,
+                                fontSize: {
+                                    xs: "0.75rem",
+                                    sm: "0.875rem"
+                                },
+                                color: "text.secondary"
+                            }}
+                        >
                             <AccessTime sx={{ fontSize: 16 }} />
 
-                            <span>
+                            <Typography
+                                component="span"
+                                sx={{
+                                    fontSize: "inherit",
+                                    color: "inherit"
+                                }}
+                            >
                                 Due: {new Date(loan.dueDate).toLocaleDateString("en-IN")}
-                            </span>
-
-                        </div>
+                            </Typography>
+                        </Box>
 
                         <GetStatusChip status={loan.status} />
 
                         <Chip
-                            label={
-                                `${days} days ${isOverdue ? "overdue" : "remaining"}`
-                            }
+                            label={`${days} days ${isOverdue ? "overdue" : "remaining"}`}
                             size="small"
                             color={isOverdue ? "error" : "default"}
                             variant="outlined"
                         />
 
-                    </div>
+                    </Box>
 
-                </div>
+                </Box>
 
-            </div>
+            </Box>
 
             {/* View Button */}
-            <div className="flex-shrink-0 sm:self-center">
-
+            <Box
+                sx={{
+                    flexShrink: 0,
+                    alignSelf: {
+                        xs: "flex-start",
+                        sm: "center"
+                    }
+                }}
+            >
                 <Button
                     variant="outlined"
                     size="small"
@@ -109,20 +184,19 @@ const CurrentLoanCard = ({ loan }) => {
                         fontWeight: 600,
                         borderRadius: 2,
                         px: 2,
-                        color: "#4f46e5",
-                        borderColor: "#c7d2fe",
+                        color: "primary.main",
+                        borderColor: "primary.main",
                         "&:hover": {
-                            backgroundColor: "#eef2ff",
-                            borderColor: "#6366f1"
+                            bgcolor: "action.hover",
+                            borderColor: "primary.dark"
                         }
                     }}
                 >
                     View Details
                 </Button>
+            </Box>
 
-            </div>
-
-        </div>
+        </Box>
     );
 };
 

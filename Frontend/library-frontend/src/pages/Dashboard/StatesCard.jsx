@@ -1,26 +1,63 @@
+
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
-const StateCard = ({ bgColor, icon, value, title, subtitle, textColor }) => {
+import Typography from '@mui/material/Typography';
+
+const StatesCard = ({ bgColor, icon, value, title, subtitle, textColor }) => {
   return (
-    <Card>
+    <Card
+      sx={{
+        bgcolor: 'background.paper',
+        color: 'text.primary',
+        border: '1px solid',
+        borderColor: 'divider',
+        borderRadius: 3,
+        boxShadow: 1,
+        height: '100%'
+      }}
+    >
       <CardContent>
         <div className='flex items-center justify-between mb-4'>
 
           <div className={`p-3 rounded-lg ${bgColor}`}>
             {icon}
           </div>
-          <span className={`text-3xl font-bold ${textColor}`}>
+
+          <Typography
+            component="span"
+            sx={{
+              fontSize: '1.875rem',
+              fontWeight: 700,
+              color: textColor || 'primary.main'
+            }}
+          >
             {value}
-          </span>
+          </Typography>
+
         </div>
 
-        <p className='text-gray-700 font-semibold mb-1'>{title}</p>
-        <p>{subtitle}</p>
+        <Typography
+          sx={{
+            color: 'text.primary',
+            fontWeight: 600,
+            mb: 0.5
+          }}
+        >
+          {title}
+        </Typography>
 
+        <Typography
+          sx={{
+            color: 'text.secondary',
+            fontSize: '0.875rem'
+          }}
+        >
+          {subtitle}
+        </Typography>
 
       </CardContent>
     </Card>
-  )
-}
+  );
+};
 
-export default StateCard
+export default StatesCard;

@@ -1,7 +1,6 @@
 
+import { Box, Typography, Chip } from "@mui/material";
 import CurrentLoanCard from "./CurrentLoanCard";
-
-
 
 const loans = [
     {
@@ -46,43 +45,75 @@ const loans = [
     }
 ];
 
-
 const CurrentLoans = () => {
     return (
-        <div className="w-full">
+        <Box sx={{ width: "100%" }}>
 
             {/* Section Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
-
-                <div>
-                    <h3 className="text-xl sm:text-2xl font-bold text-gray-900">
+            <Box
+                sx={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 2,
+                    mb: 3
+                }}
+            >
+                <Box>
+                    <Typography
+                        variant="h5"
+                        sx={{
+                            fontWeight: 700,
+                            color: "text.primary",
+                            fontSize: {
+                                xs: "1.25rem",
+                                sm: "1.5rem"
+                            }
+                        }}
+                    >
                         Books You're Currently Reading
-                    </h3>
+                    </Typography>
 
-                    <p className="text-sm text-gray-500 mt-1">
+                    <Typography
+                        sx={{
+                            color: "text.secondary",
+                            fontSize: "0.875rem",
+                            mt: 0.5
+                        }}
+                    >
                         Keep track of your borrowed books and due dates.
-                    </p>
-                </div>
+                    </Typography>
+                </Box>
 
-                <span className="text-sm font-semibold text-indigo-600 bg-indigo-50 px-3 py-1.5 rounded-full">
-                    {loans.length} Books
-                </span>
-
-            </div>
+                <Chip
+                    label={`${loans.length} Books`}
+                    sx={{
+                        fontWeight: 600,
+                        color: "primary.main",
+                        bgcolor: "action.selected",
+                        borderRadius: 5
+                    }}
+                />
+            </Box>
 
             {/* Book Cards */}
-            <div className="flex flex-col gap-3">
-
+            <Box
+                sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 1.5
+                }}
+            >
                 {loans.map((loan) => (
                     <CurrentLoanCard
                         loan={loan}
                         key={loan.id}
                     />
                 ))}
+            </Box>
 
-            </div>
-
-        </div>
+        </Box>
     );
 };
 
