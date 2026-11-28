@@ -1,7 +1,9 @@
 
 import { useState } from "react";
 import { Bookmark, Search } from "@mui/icons-material";
+import { Box } from "@mui/material";
 import WishlistBookCard from "./WishlistBookCard";
+import { useAppTheme } from "../../theme/ThemeContext";
 import "./Wishlist.css";
 
 const initialBooks = [
@@ -43,6 +45,9 @@ const Wishlist = () => {
     const [books, setBooks] = useState(initialBooks);
     const [searchTerm, setSearchTerm] = useState("");
 
+    const { mode } = useAppTheme();
+    const isDark = mode === "dark";
+
     const removeBook = (id) => {
         setBooks((currentBooks) =>
             currentBooks.filter((book) => book.id !== id)
@@ -55,9 +60,24 @@ const Wishlist = () => {
             .includes(searchTerm.toLowerCase())
     );
 
-    return (
-        <div className="wishlist-page">
+    const wishlistStyles = {
+        "--wishlist-paper": isDark ? "#1e293b" : "#ffffff",
+        "--wishlist-border": isDark ? "#334155" : "#e5e7eb",
+        "--wishlist-secondary": isDark ? "#94a3b8" : "#6b7280",
+        "--wishlist-count-bg": isDark ? "#3b2b59" : "#f3e8ff",
+        "--wishlist-count-text": isDark ? "#d8b4fe" : "#7e22ce",
+        "--wishlist-empty-bg": isDark ? "#1e293b" : "#f9fafb",
+    };
 
+    return (
+        <Box
+            className="wishlist-page"
+            sx={{
+                ...wishlistStyles,
+                bgcolor: "background.default",
+                color: "text.primary",
+            }}
+        >
             {/* Header */}
             <div className="wishlist-header">
                 <div>
@@ -77,6 +97,7 @@ const Wishlist = () => {
             {/* Search */}
             <div className="wishlist-search">
                 <Search />
+
                 <input
                     type="text"
                     placeholder="Search books or authors..."
@@ -99,7 +120,9 @@ const Wishlist = () => {
             ) : (
                 <div className="wishlist-empty">
                     <Bookmark />
+
                     <h2>No books found</h2>
+
                     <p>
                         {books.length === 0
                             ? "Your wishlist is empty. Add books you want to read."
@@ -107,7 +130,7 @@ const Wishlist = () => {
                     </p>
                 </div>
             )}
-        </div>
+        </Box>
     );
 };
 

@@ -7,7 +7,7 @@ export const myReservation = [
         "bookIsbn": "978-0132350884",
         "bookTitle": "Clean Code",
         "canBeCancelled": true,
-        "cancelledAt": null,
+        "cancelledAt": null, 
         "createdAt": "2026-11-22T10:15:30Z",
         "expired": false,
         "fulfilledAt": null,

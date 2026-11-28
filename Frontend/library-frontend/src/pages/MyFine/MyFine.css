@@ -1,19 +1,13 @@
-/* Main Page */
 
+/* Main Page */
 .myfine-page {
     padding: 20px;
     min-height: 100vh;
-
-    background: linear-gradient(
-        135deg,
-        #f8fafc 0%,
-        #eef2ff 100%
-    );
+    background: var(--myfine-page-bg);
+    color: var(--myfine-text);
 }
 
-
 /* Header */
-
 .myfine-header {
     display: flex;
     justify-content: space-between;
@@ -22,12 +16,7 @@
 }
 
 .myfine-header h4 {
-    background: linear-gradient(
-        135deg,
-        #6366f1,
-        #9333ea
-    );
-
+    background: linear-gradient(135deg, #6366f1, #9333ea);
     background-clip: text;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -36,47 +25,36 @@
 .myfine-header-icon {
     width: 50px !important;
     height: 50px !important;
-
-    background: linear-gradient(
-        135deg,
-        #6366f1,
-        #9333ea
-    ) !important;
+    background: linear-gradient(135deg, #6366f1, #9333ea) !important;
 }
 
-
 /* Statistics */
-
 .myfine-stat-card {
     display: flex;
     align-items: center;
     gap: 18px;
-
     padding: 22px;
-
     border-radius: 14px !important;
-    border: 1px solid #e2e8f0;
-
+    border: 1px solid var(--myfine-border);
+    background: var(--myfine-paper) !important;
+    color: var(--myfine-text);
     box-shadow: 0 4px 15px rgba(15, 23, 42, 0.04) !important;
-
     transition: all 0.3s ease;
 }
 
 .myfine-stat-card:hover {
     transform: translateY(-5px);
-
     box-shadow: 0 8px 20px rgba(99, 102, 241, 0.12) !important;
 }
 
 .myfine-stat-icon {
     width: 52px;
     height: 52px;
-
     display: flex;
     align-items: center;
     justify-content: center;
-
     border-radius: 12px;
+    flex-shrink: 0;
 }
 
 .myfine-stat-icon svg {
@@ -86,24 +64,22 @@
 .myfine-stat-value {
     font-size: 25px !important;
     font-weight: 700 !important;
-    color: #1e293b;
+    color: var(--myfine-text);
 }
 
 .myfine-stat-title {
     font-size: 13px !important;
-    color: #64748b;
+    color: var(--myfine-secondary);
 }
 
-
 /* Main Content */
-
 .myfine-content {
     margin-top: 28px;
     padding: 25px;
-
     border-radius: 15px !important;
-    border: 1px solid #e2e8f0;
-
+    border: 1px solid var(--myfine-border);
+    background: var(--myfine-paper) !important;
+    color: var(--myfine-text);
     box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04) !important;
 }
 
@@ -114,9 +90,7 @@
     gap: 15px;
 }
 
-
 /* Toolbar */
-
 .myfine-toolbar {
     display: flex;
     justify-content: space-between;
@@ -129,27 +103,32 @@
     width: 350px;
 }
 
-
 /* Table */
-
 .myfine-table-container {
     border-radius: 10px;
     overflow-x: auto;
+    background: var(--myfine-paper);
 }
 
 .myfine-table-container .MuiTableHead-root {
-    background: #f8fafc;
+    background: var(--myfine-table-header);
 }
 
 .myfine-table-container .MuiTableCell-head {
     font-weight: 700;
-    color: #475569;
+    color: var(--myfine-secondary);
     white-space: nowrap;
+    border-color: var(--myfine-border);
 }
 
 .myfine-table-container .MuiTableCell-body {
-    color: #334155;
+    color: var(--myfine-text);
     white-space: nowrap;
+    border-color: var(--myfine-border);
+}
+
+.myfine-table-container .MuiTableRow-root:hover {
+    background: var(--myfine-row-hover);
 }
 
 .myfine-book-details {
@@ -161,14 +140,11 @@
 .myfine-book-icon {
     width: 40px !important;
     height: 40px !important;
-
-    background: #eef2ff !important;
+    background: var(--myfine-icon-bg) !important;
     color: #6366f1 !important;
 }
 
-
 /* Details Dialog */
-
 .fine-dialog-header {
     display: flex;
     align-items: center;
@@ -179,8 +155,7 @@
 .fine-dialog-icon {
     width: 50px !important;
     height: 50px !important;
-
-    background: #eef2ff !important;
+    background: var(--myfine-icon-bg) !important;
     color: #6366f1 !important;
 }
 
@@ -189,17 +164,12 @@
     justify-content: space-between;
     align-items: center;
     gap: 15px;
-
     padding: 13px 0;
-
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--myfine-border);
 }
 
-
 /* Responsive */
-
 @media (max-width: 768px) {
-
     .myfine-page {
         padding: 12px;
     }
@@ -216,11 +186,9 @@
     .myfine-search {
         width: 100%;
     }
-
 }
 
 @media (max-width: 480px) {
-
     .myfine-header h4 {
         font-size: 25px;
     }
@@ -229,4 +197,7 @@
         align-items: flex-start;
     }
 
+    .myfine-stat-card {
+        padding: 16px;
+    }
 }

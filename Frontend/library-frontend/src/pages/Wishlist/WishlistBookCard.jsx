@@ -3,14 +3,20 @@ import {
     BookmarkRemove,
     MenuBook,
 } from "@mui/icons-material";
+import { Box, Typography } from "@mui/material";
 
 const WishlistBookCard = ({ book, onRemove }) => {
     return (
-        <div className="wishlist-card">
-
+        <Box
+            className="wishlist-card"
+            sx={{
+                color: "text.primary",
+            }}
+        >
             {/* Book Cover */}
             <div className={`wishlist-cover cover-${book.coverColor}`}>
                 <MenuBook className="wishlist-cover-icon" />
+
                 <span>{book.title}</span>
             </div>
 
@@ -18,8 +24,23 @@ const WishlistBookCard = ({ book, onRemove }) => {
             <div className="wishlist-card-content">
                 <div className="wishlist-book-info">
                     <div>
-                        <h3>{book.title}</h3>
-                        <p>by {book.author}</p>
+                        <Typography
+                            component="h3"
+                            sx={{
+                                color: "text.primary",
+                            }}
+                        >
+                            {book.title}
+                        </Typography>
+
+                        <Typography
+                            component="p"
+                            sx={{
+                                color: "text.secondary",
+                            }}
+                        >
+                            by {book.author}
+                        </Typography>
                     </div>
 
                     <button
@@ -32,17 +53,17 @@ const WishlistBookCard = ({ book, onRemove }) => {
                     </button>
                 </div>
 
+                {/* Category and Status */}
                 <div className="wishlist-card-footer">
                     <span className="wishlist-category">
                         {book.category}
                     </span>
 
                     <span
-                        className={`wishlist-status ${
-                            book.status === "AVAILABLE"
+                        className={`wishlist-status ${book.status === "AVAILABLE"
                                 ? "status-available"
                                 : "status-unavailable"
-                        }`}
+                            }`}
                     >
                         {book.status === "AVAILABLE"
                             ? "Available"
@@ -50,7 +71,7 @@ const WishlistBookCard = ({ book, onRemove }) => {
                     </span>
                 </div>
             </div>
-        </div>
+        </Box>
     );
 };
 
