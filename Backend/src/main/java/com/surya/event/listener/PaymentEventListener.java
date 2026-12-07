@@ -30,6 +30,7 @@ public class PaymentEventListener {
             case MEMBERSHIP:
                 subscriptionService.activateSubscription(
                         payment.getSubscription().getId(), payment.getId());
+                break;
             case REFUND:
                 break;
             default:

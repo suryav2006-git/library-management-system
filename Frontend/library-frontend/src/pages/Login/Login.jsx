@@ -1,19 +1,72 @@
 
+import React, { useState } from "react";
 import { useNavigate } from "react-router";
+
 import {
     Box,
     Button,
     Typography,
     Paper,
+    TextField,
+    Alert,
+    CircularProgress,
 } from "@mui/material";
+
 import MenuBookIcon from "@mui/icons-material/MenuBook";
 import { useAppTheme } from "../../theme/ThemeContext";
+import api from "../../config/api";
 
 const Login = () => {
     const navigate = useNavigate();
     const { mode } = useAppTheme();
 
     const isDark = mode === "dark";
+
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    const handleLogin = async (e) => {
+        e.preventDefault();
+
+        setError("");
+        setLoading(true);
+
+        try {
+            const response = await api.post("/auth/login", {
+                email,
+                password,
+            });
+
+            const { jwt, user } = response.data;
+
+            if (!jwt) {
+                throw new Error("Authentication token was not received.");
+            }
+
+            // Store authentication details
+            sessionStorage.setItem("jwt", jwt);
+            sessionStorage.setItem("user", JSON.stringify(user));
+
+            console.log("Login successful!");
+            console.log("User:", user);
+
+            // Navigate to Dashboard
+            navigate("/");
+
+        } catch (err) {
+            console.error("Login failed:", err);
+
+            setError(
+                err.response?.data?.message ||
+                err.message ||
+                "Login failed. Please try again."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
 
     return (
         <Box
@@ -61,27 +114,86 @@ const Login = () => {
 
                 <Typography
                     color="text.secondary"
-                    sx={{ mt: 2 }}
+                    sx={{ mt: 1, mb: 3 }}
                 >
-                    You have been logged out successfully.
+                    Sign in to your library account
                 </Typography>
 
-                <Button
-                    fullWidth
-                    variant="contained"
-                    sx={{
-                        mt: 4,
-                        py: 1.5,
-                        borderRadius: 2,
-                        backgroundColor: "primary.main",
-                        "&:hover": {
-                            backgroundColor: "primary.dark",
-                        },
-                    }}
-                    onClick={() => navigate("/")}
+                {error && (
+                    <Alert severity="error" sx={{ mb: 2 }}>
+                        {error}
+                    </Alert>
+                )}
+
+                <Box
+                    component="form"
+                    onSubmit={handleLogin}
                 >
-                    Back to Dashboard
-                </Button>
+                    <TextField
+                        fullWidth
+                        label="Email Address"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        margin="normal"
+                    />
+
+                    <TextField
+                        fullWidth
+                        label="Password"
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        margin="normal"
+                    />
+
+                    <Button
+                        fullWidth
+                        type="submit"
+                        variant="contained"
+                        disabled={loading}
+                        sx={{
+                            mt: 4,
+                            py: 1.5,
+                            borderRadius: 2,
+                        }}
+                    >
+                        {loading ? (
+                            <CircularProgress
+                                size={24}
+                                color="inherit"
+                            />
+                        ) : (
+                            "Login"
+                        )}
+                    </Button>
+                </Box>
+
+                {/* Sign Up Link */}
+                <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ mt: 3 }}
+                >
+                    Don't have an account?{" "}
+                    <Typography
+                        component="span"
+                        color="primary"
+                        sx={{
+                            fontWeight: "bold",
+                            cursor: "pointer",
+                            "&:hover": {
+                                textDecoration: "underline",
+                            },
+                        }}
+                        onClick={() => navigate("/signup")}
+                    >
+                        Sign Up
+                    </Typography>
+                </Typography>
+
             </Paper>
         </Box>
     );

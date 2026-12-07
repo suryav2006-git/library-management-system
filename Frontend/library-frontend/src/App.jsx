@@ -11,6 +11,7 @@ import Subscription from './pages/Subscription/Subscription'
 import UserLayout from './pages/UserLayout/UserLayout'
 import Wishlist from "./pages/Wishlist/Wishlist";
 import Login from "./pages/Login/Login";
+import Signup from "./pages/Signup/Signup";
 
 function App() {
 
@@ -19,8 +20,9 @@ function App() {
       
       <Routes>
 
-        {/* Login Route */}
-        <Route path="/login" element={<Login />} />
+        {/* Authentication Routes */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
 
         {/* User Routes */}
         <Route element={<UserLayout />} >
