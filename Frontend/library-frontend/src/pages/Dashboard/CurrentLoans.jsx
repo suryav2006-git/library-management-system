@@ -1,51 +1,40 @@
 
-import { Box, Typography, Chip } from "@mui/material";
+import { useEffect, useState } from "react";
+import { Box, Typography, Chip, CircularProgress, Alert } from "@mui/material";
 import CurrentLoanCard from "./CurrentLoanCard";
-
-const loans = [
-    {
-        id: 1,
-        bookTitle: "Lord of the Mysteries",
-        bookCoverImage: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTntwC5dKySyWoWPfOQ3sI7T-hw3Bjo6-sxnChFemSm8w&s=10",
-        bookAuthor: "Cuttlefish That Loves Diving",
-        dueDate: "2026-11-29",
-        status: "ACTIVE",
-        remainingDays: 5,
-        overdueDays: 0
-    },
-    {
-        id: 2,
-        bookTitle: "Omniscient Reader's Viewpoint",
-        bookCoverImage: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRxDpnpOeT7hxK4cieOpVGOrPXGwk0VDVQwG3Evjkhf8g&s=10",
-        bookAuthor: "Sing Shong",
-        dueDate: "2026-11-26",
-        status: "ACTIVE",
-        remainingDays: 2,
-        overdueDays: 0
-    },
-    {
-        id: 3,
-        bookTitle: "The Wings of Fire",
-        bookCoverImage: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQy4EIfcEUCN4jB16KdWG7DWAuopDBKzYGzDLkTKbfUdaqkXYrdERmJlyzg&s=10",
-        bookAuthor: "A.P.J. Abdul Kalam",
-        dueDate: "2026-11-20",
-        status: "OVERDUE",
-        remainingDays: -4,
-        overdueDays: 4
-    },
-    {
-        id: 4,
-        bookTitle: "I'm Not a Regressor",
-        bookCoverImage: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSQXEcJk7j438DTX-6poKgkd4-X2YGhOHZ80239cqeMXQ&s=10",
-        bookAuthor: "Ryu Seong",
-        dueDate: "2026-12-02",
-        status: "ACTIVE",
-        remainingDays: 8,
-        overdueDays: 0
-    }
-];
+import api from "../../config/api";
 
 const CurrentLoans = () => {
+    const [loans, setLoans] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        const fetchLoans = async () => {
+            try {
+                setLoading(true);
+                setError("");
+
+                const response = await api.get(
+                    "/api/book-loans/my?page=0&size=20"
+                );
+
+                setLoans(response.data.content || []);
+            } catch (err) {
+                console.error("Failed to fetch current loans:", err);
+
+                setError(
+                    err.response?.data?.message ||
+                    "Unable to load your borrowed books."
+                );
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchLoans();
+    }, []);
+
     return (
         <Box sx={{ width: "100%" }}>
 
@@ -97,21 +86,44 @@ const CurrentLoans = () => {
                 />
             </Box>
 
+            {/* Loading State */}
+            {loading && (
+                <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+                    <CircularProgress />
+                </Box>
+            )}
+
+            {/* Error State */}
+            {!loading && error && (
+                <Alert severity="error">
+                    {error}
+                </Alert>
+            )}
+
+            {/* Empty State */}
+            {!loading && !error && loans.length === 0 && (
+                <Alert severity="info">
+                    You haven't borrowed any books yet.
+                </Alert>
+            )}
+
             {/* Book Cards */}
-            <Box
-                sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 1.5
-                }}
-            >
-                {loans.map((loan) => (
-                    <CurrentLoanCard
-                        loan={loan}
-                        key={loan.id}
-                    />
-                ))}
-            </Box>
+            {!loading && !error && loans.length > 0 && (
+                <Box
+                    sx={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 1.5
+                    }}
+                >
+                    {loans.map((loan) => (
+                        <CurrentLoanCard
+                            loan={loan}
+                            key={loan.Id}
+                        />
+                    ))}
+                </Box>
+            )}
 
         </Box>
     );

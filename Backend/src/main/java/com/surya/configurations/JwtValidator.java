@@ -1,3 +1,4 @@
+
 package com.surya.configurations;
 
 import java.io.IOException;
@@ -5,6 +6,7 @@ import java.util.List;
 
 import javax.crypto.SecretKey;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -21,32 +23,42 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-public class JwtValidator extends OncePerRequestFilter{
+public class JwtValidator extends OncePerRequestFilter {
+
+    private final SecretKey key;
+
+    public JwtValidator(@Value("${jwt.secret}") String secret) {
+        this.key = Keys.hmacShaKeyFor(secret.getBytes());
+    }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-         HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-            
-        String jwt = request.getHeader(JwtConstant.JWT_HEADER); 
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain)
+            throws ServletException, IOException {
 
-        //Bearer ajajjjaj
-        if(jwt != null) {
+        String jwt = request.getHeader(JwtConstant.JWT_HEADER);
+
+        if (jwt != null && jwt.startsWith("Bearer ")) {
             jwt = jwt.substring(7);
-            
+
             try {
-                SecretKey key = Keys.hmacShaKeyFor(JwtConstant.SECRET_KEY.getBytes());
-                Claims claims = Jwts.parser().verifyWith(key).build()
-                                            .parseSignedClaims(jwt).getPayload();
+                Claims claims = Jwts.parser()
+                        .verifyWith(key)
+                        .build()
+                        .parseSignedClaims(jwt)
+                        .getPayload();
 
                 String email = String.valueOf(claims.get("email"));
-
                 String authorities = String.valueOf(claims.get("authorities"));
-                List<GrantedAuthority> authoritiesList = AuthorityUtils
-                                        .commaSeparatedStringToAuthorityList(authorities);
-                
+
+                List<GrantedAuthority> authoritiesList =
+                        AuthorityUtils.commaSeparatedStringToAuthorityList(authorities);
+
                 Authentication auth = new UsernamePasswordAuthenticationToken(
-                    email, null, authoritiesList
-                );
+                        email, null, authoritiesList);
+
                 SecurityContextHolder.getContext().setAuthentication(auth);
 
             } catch (Exception e) {
@@ -55,13 +67,5 @@ public class JwtValidator extends OncePerRequestFilter{
         }
 
         filterChain.doFilter(request, response);
-         
-        
-        
     }
-
-
-
 }
-    
-

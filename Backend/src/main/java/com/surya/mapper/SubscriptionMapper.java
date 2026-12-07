@@ -1,3 +1,4 @@
+
 package com.surya.mapper;
 
 import java.util.List;
@@ -49,7 +50,7 @@ public class SubscriptionMapper {
         dto.setIsActive(subscription.getIsActive());
 
         dto.setMaxBooksAllowed(subscription.getMaxBooksAllowed());
-        dto.setMaxDaysPerBook(subscription.getMaxBooksAllowed());
+        dto.setMaxDaysPerBook(subscription.getMaxDaysPerBook());
         dto.setAutoRenew(subscription.getAutoRenew());
 
         dto.setCancelledAt(subscription.getCancelledAt());
@@ -64,11 +65,13 @@ public class SubscriptionMapper {
         dto.setIsExpired(subscription.isExpired());
 
         return dto;
-
     }
 
-    public Subscription toEntity(SubscriptionDTO dto, SubscriptionPlan plan, User user)
-            throws SubscriptionException {
+    public Subscription toEntity(
+            SubscriptionDTO dto,
+            SubscriptionPlan plan,
+            User user) throws SubscriptionException {
+
         if (dto == null) {
             return null;
         }
@@ -80,7 +83,6 @@ public class SubscriptionMapper {
         subscription.setNotes(dto.getNotes());
 
         return subscription;
-
     }
 
     public List<SubscriptionDTO> toDTOList(List<Subscription> subscriptions) {
@@ -88,7 +90,8 @@ public class SubscriptionMapper {
             return null;
         }
 
-        return subscriptions.stream().map(this::toDTO).collect(Collectors.toList());
+        return subscriptions.stream()
+                .map(this::toDTO)
+                .collect(Collectors.toList());
     }
-
 }
