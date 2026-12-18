@@ -9,6 +9,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.Optional;
+
 import com.surya.domain.BookLoanStatus;
 import com.surya.modal.BookLoan;
 import com.surya.modal.User;
@@ -52,4 +58,8 @@ public interface BookLoanRepository extends JpaRepository<BookLoan, Long> {
                         Pageable pageable);
 
         boolean existsByUserIdAndBookIdAndStatus(Long userId, Long bookId, BookLoanStatus status);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("SELECT bl FROM BookLoan bl WHERE bl.id = :loanId")
+        Optional<BookLoan> findByIdForUpdate(@Param("loanId") Long loanId);
 }

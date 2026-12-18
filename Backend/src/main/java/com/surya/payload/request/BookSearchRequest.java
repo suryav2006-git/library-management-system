@@ -17,6 +17,8 @@ public class BookSearchRequest {
 
     private Boolean availableOnly;
 
+    private Boolean checkedOutOnly = false;
+
     private Integer page=0;
 
     private Integer size=20;

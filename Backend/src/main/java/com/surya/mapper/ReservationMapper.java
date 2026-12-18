@@ -20,7 +20,7 @@ public class ReservationMapper {
         dto.setId(reservation.getId());
 
         if (reservation.getUser() != null) {
-            dto.setUserId(reservation.getId());
+            dto.setUserId(reservation.getUser().getId());
             dto.setUserName(reservation.getUser().getFullName());
             dto.setUserEmail(reservation.getUser().getEmail());
         }

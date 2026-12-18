@@ -1,3 +1,4 @@
+
 package com.surya.services.impl;
 
 import java.util.ArrayList;
@@ -29,26 +30,31 @@ public class BookServiceImpl implements BookService {
     private final BookMapper bookMapper;
 
     @Override
-    public BookDTO createBook(BookDTO bookDTO) throws BookException   {
+    public BookDTO createBook(BookDTO bookDTO) throws BookException {
 
-        if( bookRepository.existsByIsbn(bookDTO.getIsbn()) ) {
-            throw new BookException("Book With ISBN " + bookDTO.getIsbn() + " Already Exists");
+        if (bookRepository.existsByIsbn(bookDTO.getIsbn())) {
+            throw new BookException(
+                "Book With ISBN " + bookDTO.getIsbn() + " Already Exists"
+            );
         }
+
         Book book = bookMapper.toEntity(bookDTO);
-        
+
         book.isAvailableCopiesValid();
-        
+
         Book savedBook = bookRepository.save(book);
 
         return bookMapper.toDTO(savedBook);
     }
 
     @Override
-    public List<BookDTO> createBooksBulk(List<BookDTO> bookDTOs) throws BookException {
-        
+    public List<BookDTO> createBooksBulk(List<BookDTO> bookDTOs)
+            throws BookException {
+
         List<BookDTO> createdBooks = new ArrayList<>();
-        for(BookDTO bootDTO : bookDTOs) {
-            BookDTO book = createBook(bootDTO);
+
+        for (BookDTO bookDTO : bookDTOs) {
+            BookDTO book = createBook(bookDTO);
             createdBooks.add(book);
         }
 
@@ -57,95 +63,125 @@ public class BookServiceImpl implements BookService {
 
     @Override
     public BookDTO getBookById(Long bookId) throws BookException {
-        
+
         Book book = bookRepository.findById(bookId)
-                .orElseThrow( () -> new BookException("Book Not Found") );
+            .orElseThrow(() -> new BookException("Book Not Found"));
 
         return bookMapper.toDTO(book);
     }
 
     @Override
-    public BookDTO getBookByIsbn(String isbn) throws BookException{
-        
+    public BookDTO getBookByIsbn(String isbn) throws BookException {
+
         Book book = bookRepository.findByIsbn(isbn)
-                .orElseThrow( () -> new BookException("Book Not Found") );
+            .orElseThrow(() -> new BookException("Book Not Found"));
 
         return bookMapper.toDTO(book);
     }
 
     @Override
-    public BookDTO updateBook(Long bookId, BookDTO bookDTO) throws BookException {
+    public BookDTO updateBook(Long bookId, BookDTO bookDTO)
+            throws BookException {
+
         Book existingBook = bookRepository.findById(bookId)
-                .orElseThrow( () -> new BookException("Book Not Found") 
-        );
+            .orElseThrow(() -> new BookException("Book Not Found"));
 
         bookMapper.updateEntityFromDTO(bookDTO, existingBook);
-        
+
         existingBook.isAvailableCopiesValid();
+
         Book savedBook = bookRepository.save(existingBook);
+
         return bookMapper.toDTO(savedBook);
     }
 
     @Override
     public void deleteBook(Long bookId) throws BookException {
+
         Book existingBook = bookRepository.findById(bookId)
-                .orElseThrow( () -> new BookException("Book Not Found") 
-        );
+            .orElseThrow(() -> new BookException("Book Not Found"));
+
         existingBook.setActive(false);
+
         bookRepository.save(existingBook);
     }
 
     @Override
     public void hardDeleteBook(Long bookId) throws BookException {
+
         Book existingBook = bookRepository.findById(bookId)
-                .orElseThrow( () -> new BookException("Book Not Found") 
-        );
+            .orElseThrow(() -> new BookException("Book Not Found"));
+
         bookRepository.delete(existingBook);
     }
 
     @Override
-    public PageResponse<BookDTO> searchBooksWithFilters(BookSearchRequest searchRequest) {
+    public PageResponse<BookDTO> searchBooksWithFilters(
+            BookSearchRequest searchRequest) {
+
         Pageable pageable = createPageable(
             searchRequest.getPage(),
             searchRequest.getSize(),
             searchRequest.getSortBy(),
             searchRequest.getSortDirection()
         );
+
+        // Convert null to false safely
+        boolean availableOnly =
+            Boolean.TRUE.equals(searchRequest.getAvailableOnly());
+
+        boolean checkedOutOnly =
+            Boolean.TRUE.equals(searchRequest.getCheckedOutOnly());
+
         Page<Book> bookPage = bookRepository.searchBooksWithFilters(
             searchRequest.getSearchTerm(),
             searchRequest.getGenreId(),
-            searchRequest.getAvailableOnly(),
+            availableOnly,
+            checkedOutOnly,
             pageable
-            
         );
+
         return convertToPageResponse(bookPage);
     }
 
     @Override
     public long getTotalActiveBooks() {
-        
         return bookRepository.countByActiveTrue();
     }
 
     @Override
     public long getTotalAvailableBooks() {
-        
         return bookRepository.countAvailableBooks();
     }
 
-    private Pageable createPageable(int page, int size, String sortBy, String sortDirection) {
+    private Pageable createPageable(
+            Integer page,
+            Integer size,
+            String sortBy,
+            String sortDirection) {
+
+        page = page == null ? 0 : Math.max(page, 0);
+        size = size == null ? 20 : size;
+
         size = Math.min(size, 10);
         size = Math.max(size, 1);
 
-        Sort sort = sortDirection.equalsIgnoreCase("ASC") 
-                ? Sort.by(sortBy).ascending() 
-                : Sort.by(sortBy).descending();
+        sortBy = (sortBy == null || sortBy.isBlank())
+            ? "createdAt" : sortBy;
+
+        sortDirection = (sortDirection == null)
+            ? "DESC" : sortDirection;
+
+        Sort sort = sortDirection.equalsIgnoreCase("ASC")
+            ? Sort.by(sortBy).ascending()
+            : Sort.by(sortBy).descending();
 
         return PageRequest.of(page, size, sort);
     }
-    
-    private PageResponse<BookDTO> convertToPageResponse (Page<Book> books) {
-        
+
+    private PageResponse<BookDTO> convertToPageResponse(
+            Page<Book> books) {
+
         List<BookDTO> bookDTOs = books.getContent()
             .stream()
             .map(bookMapper::toDTO)
@@ -161,12 +197,5 @@ public class BookServiceImpl implements BookService {
             books.isFirst(),
             books.isEmpty()
         );
-        
     }
-
-
-
-
-
-
 }

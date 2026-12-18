@@ -1,14 +1,24 @@
+
 package com.surya.services.impl;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import com.surya.services.ReservationPromotionService;
+import com.surya.exception.BookAlreadyAvailableException;
+import com.surya.exception.ActiveBookLoanException;
+import com.surya.exception.DuplicateReservationException;
+import com.surya.exception.ReservationLimitExceededException;
+import com.surya.exception.ReservationCannotBeCancelledException;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.transaction.annotation.Isolation;
 import com.surya.domain.BookLoanStatus;
 import com.surya.domain.ReservationStatus;
 import com.surya.domain.UserRole;
@@ -27,6 +37,7 @@ import com.surya.repository.ReservationRepository;
 import com.surya.services.BookLoanService;
 import com.surya.services.ReservationService;
 import com.surya.services.UserService;
+import com.surya.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -40,47 +51,68 @@ public class ReservationServiceImpl implements ReservationService {
     private final ReservationRepository reservationRepository;
     private final ReservationMapper reservationMapper;
     private final BookLoanService bookLoanService;
+    private final ReservationPromotionService reservationPromotionService;
+    private final UserRepository userRepository;
 
-    int MAX_RESERVATION = 5;
+    private final int MAX_RESERVATION = 5;
 
     @Override
+    @Transactional(
+        rollbackFor = Exception.class,
+        isolation = Isolation.READ_COMMITTED
+    )
     public ReservationDTO createReservation(ReservationRequest reservationRequest) throws Exception {
         User user = userService.getCurrentUser();
         return createReservationForUser(reservationRequest, user.getId());
     }
 
     @Override
+    @Transactional(
+        rollbackFor = Exception.class,
+        isolation = Isolation.READ_COMMITTED
+    )
     public ReservationDTO createReservationForUser(
             ReservationRequest reservationRequest, Long userId) throws Exception {
 
+        // 1. Lock the user to prevent concurrent reservation-limit violations
+        User user = userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new Exception("User Not Found"));
+
+        // 2. Lock the book to prevent concurrent booking/availability conflicts
+        Book book = bookRepository.findByIdForUpdate(reservationRequest.getBookId())
+                .orElseThrow(() -> new Exception("Book Not Found"));
+
+        // 3. Check whether the user already has an active loan for this book
         boolean alreadyHasLoan = bookLoanRepository.existsByUserIdAndBookIdAndStatus(
-                userId, reservationRequest.getBookId(), BookLoanStatus.CHECKED_OUT);
+                userId, book.getId(), BookLoanStatus.CHECKED_OUT);
 
         if (alreadyHasLoan) {
-            throw new Exception("You Already Have Loan On this Book");
+            throw new ActiveBookLoanException(
+                    "You Already Have A Loan On This Book");
         }
 
-        User user = userService.getCurrentUser();
-
-        Book book = bookRepository.findById(reservationRequest.getBookId())
-                .orElseThrow(
-                        () -> new Exception("Book Not Found"));
-
+        // 4. Prevent duplicate active reservations
         if (reservationRepository.hasActiveReservation(userId, book.getId())) {
-            throw new Exception("You Already Have A Reservation on This Book");
+            throw new DuplicateReservationException(
+                    "You Already Have A Reservation on This Book");
         }
 
+        // 5. Reservation is allowed only when no copies are available
         if (book.getAvailableCopies() > 0) {
-            throw new Exception("Book Is Already Available");
+            throw new BookAlreadyAvailableException(
+                    "Book Is Already Available");
         }
 
-        long activeReservation = reservationRepository.countActiveReservationsByUser(userId);
+        // 6. Enforce the maximum active reservation limit
+        long activeReservation =
+                reservationRepository.countActiveReservationsByUser(userId);
 
         if (activeReservation >= MAX_RESERVATION) {
-            throw new Exception(
+            throw new ReservationLimitExceededException(
                     "You Have Reserved " + MAX_RESERVATION + " Times");
         }
 
+        // 7. Create the reservation
         Reservation reservation = new Reservation();
         reservation.setUser(user);
         reservation.setBook(book);
@@ -89,95 +121,154 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setNotificationSent(false);
         reservation.setNotes(reservationRequest.getNotes());
 
-        long pendingCount = reservationRepository.countPendingReservationsByBook(userId);
+        // 8. Assign the next queue position
+        Integer maxQueuePosition =
+                reservationRepository.findMaxQueuePositionByBookId(book.getId());
 
-        reservation.setQueuePosition((int) pendingCount + 1);
+        int queuePosition = (maxQueuePosition == null ? 0 : maxQueuePosition) + 1;
 
+        reservation.setQueuePosition(queuePosition);
+
+        // 9. Save and return
         Reservation savedReservation = reservationRepository.save(reservation);
 
         return reservationMapper.toDTO(savedReservation);
     }
 
+
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public ReservationDTO cancelReservation(Long reservationId) throws Exception {
 
-        Reservation reservation = reservationRepository.findById(reservationId)
-                .orElseThrow(
-                        () -> new Exception(
-                                "Reservation Not Found With Id : " + reservationId));
+        // 1. Find the reservation to identify its associated book.
+        Reservation existingReservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new Exception(
+                        "Reservation Not Found With Id : " + reservationId));
+
+        Long bookId = existingReservation.getBook().getId();
+
+        // 2. Lock the book first.
+        Book book = bookRepository.findByIdForUpdate(bookId)
+                .orElseThrow(() -> new Exception("Book Not Found"));
+
+        // 3. Lock the reservation after locking the book.
+        Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
+                .orElseThrow(() -> new Exception(
+                        "Reservation Not Found With Id : " + reservationId));
 
         User currentUser = userService.getCurrentUser();
 
+        // 4. Verify ownership or admin permission.
         if (!reservation.getUser().getId().equals(currentUser.getId())
                 && currentUser.getRole() != UserRole.ROLE_ADMIN) {
             throw new Exception("You Can Only Cancel Your Own Reservation");
         }
 
+        // 5. Remember whether this reservation was AVAILABLE.
+        boolean wasAvailable =
+                reservation.getStatus() == ReservationStatus.AVAILABLE;
+
+        // 6. Validate cancellation eligibility.
         if (!reservation.canBeCancelled()) {
-            throw new Exception("Reservation Cannot Be Cancelled (Current Status : " + reservation);
+            throw new ReservationCannotBeCancelledException(
+                    "Reservation Cannot Be Cancelled (Current Status : "
+                            + reservation.getStatus() + ")");
         }
 
+        // 7. Cancel the reservation.
         reservation.setStatus(ReservationStatus.CANCELLED);
         reservation.setCancelledAt(LocalDateTime.now());
 
         Reservation savedReservation = reservationRepository.save(reservation);
 
+        // 8. Promote the next user if this reservation was AVAILABLE.
+        if (wasAvailable) {
+            reservationPromotionService.promoteNextReservation(book.getId());
+        }
+
         return reservationMapper.toDTO(savedReservation);
     }
 
+
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public ReservationDTO fulfillReservation(Long reservationId) throws Exception {
 
-        Reservation reservation = reservationRepository.findById(reservationId)
-                .orElseThrow(
-                        () -> new Exception(
-                                "Reservation Not Found With ID : " + reservationId));
+        // 1. Find the reservation to identify its book.
+        Reservation existingReservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new Exception(
+                        "Reservation Not Found With ID : " + reservationId));
 
-        if (reservation.getBook().getAvailableCopies() <= 0) {
-            throw new Exception(
-                    "Reservation Is Not Available For Pickup ");
+        Long bookId = existingReservation.getBook().getId();
+
+        // 2. Lock the book first.
+        Book book = bookRepository.findByIdForUpdate(bookId)
+                .orElseThrow(() -> new Exception("Book Not Found"));
+
+        // 3. Lock the reservation.
+        Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
+                .orElseThrow(() -> new Exception(
+                        "Reservation Not Found With ID : " + reservationId));
+
+        // 4. Validate reservation status.
+        if (reservation.getStatus() != ReservationStatus.AVAILABLE) {
+            throw new Exception("Only AVAILABLE reservations can be fulfilled");
         }
 
+        // 5. Validate book availability.
+        if (book.getAvailableCopies() <= 0) {
+            throw new Exception("Reservation Is Not Available For Pickup");
+        }
+
+        // 6. Prepare checkout request.
+        CheckoutRequest request = new CheckoutRequest();
+        request.setBookId(book.getId());
+        request.setNotes("Assigned Book By Admin");
+
+        // 7. Checkout the book.
+        bookLoanService.checkoutBookForUser(
+                reservation.getUser().getId(), request);
+
+        // 8. Mark reservation as fulfilled.
         reservation.setStatus(ReservationStatus.FULFILLED);
         reservation.setFulfilledAt(LocalDateTime.now());
 
         Reservation savedReservation = reservationRepository.save(reservation);
 
-        CheckoutRequest request = new CheckoutRequest();
-        request.setBookId(reservation.getBook().getId());
-        request.setNotes("Assigned Book By Admin");
-
-        bookLoanService.checkoutBookForUser(reservation.getUser().getId(), request);
-
         return reservationMapper.toDTO(savedReservation);
     }
 
     @Override
-    public PageResponse<ReservationDTO> getMyReservations(ReservationSearchRequest searchRequest) throws Exception {
+    public PageResponse<ReservationDTO> getMyReservations(
+            ReservationSearchRequest searchRequest) throws Exception {
 
         User user = userService.getCurrentUser();
-
         searchRequest.setUserId(user.getId());
 
         return searchReservations(searchRequest);
     }
 
     @Override
-    public PageResponse<ReservationDTO> searchReservations(ReservationSearchRequest searchRequest) {
+    public PageResponse<ReservationDTO> searchReservations(
+            ReservationSearchRequest searchRequest) {
 
         Pageable pageable = createPageable(searchRequest);
 
-        Page<Reservation> reservationPage = reservationRepository.searchReservationsWithFilters(
-                searchRequest.getUserId(),
-                searchRequest.getBookId(),
-                searchRequest.getStatus(),
-                searchRequest.getActiveOnly() != null ? searchRequest.getActiveOnly() : false,
-                pageable);
+        Page<Reservation> reservationPage =
+                reservationRepository.searchReservationsWithFilters(
+                        searchRequest.getUserId(),
+                        searchRequest.getBookId(),
+                        searchRequest.getStatus(),
+                        searchRequest.getActiveOnly() != null
+                                ? searchRequest.getActiveOnly()
+                                : false,
+                        pageable);
 
         return buildPageResponse(reservationPage);
     }
 
-    private PageResponse<ReservationDTO> buildPageResponse(Page<Reservation> reservationPage) {
+    private PageResponse<ReservationDTO> buildPageResponse(
+            Page<Reservation> reservationPage) {
 
         List<ReservationDTO> dtos = reservationPage.getContent().stream()
                 .map(reservationMapper::toDTO)
@@ -191,16 +282,74 @@ public class ReservationServiceImpl implements ReservationService {
         response.setTotalElements(reservationPage.getTotalElements());
         response.setTotalPages(reservationPage.getTotalPages());
         response.setLast(reservationPage.isLast());
+        response.setFirst(reservationPage.isFirst());
+        response.setEmpty(reservationPage.isEmpty());
 
         return response;
     }
 
     private Pageable createPageable(ReservationSearchRequest searchRequest) {
+
         Sort sort = "ASC".equalsIgnoreCase(searchRequest.getSortDirection())
                 ? Sort.by(searchRequest.getSortBy()).ascending()
                 : Sort.by(searchRequest.getSortBy()).descending();
 
-        return PageRequest.of(searchRequest.getPage(), searchRequest.getSize(), sort);
+        return PageRequest.of(
+                searchRequest.getPage(),
+                searchRequest.getSize(),
+                sort);
     }
+
+    // Automatically expire reservations and promote the next user.
+    @Scheduled(fixedDelay = 60000)
+    @Transactional(rollbackFor = Exception.class)
+    public void expireReservations() {
+
+        LocalDateTime now = LocalDateTime.now();
+
+        // 1. Find reservations whose availability period has expired.
+        List<Reservation> expiredReservations =
+                reservationRepository.findByStatusAndAvailableUntilBefore(
+                        ReservationStatus.AVAILABLE,
+                        now);
+
+        for (Reservation existingReservation : expiredReservations) {
+
+            Long reservationId = existingReservation.getId();
+            Long bookId = existingReservation.getBook().getId();
+
+            // 2. Lock the book first.
+            Book book = bookRepository.findByIdForUpdate(bookId)
+                    .orElseThrow(() -> new RuntimeException("Book Not Found"));
+
+            // 3. Lock the reservation.
+            Reservation reservation =
+                    reservationRepository.findByIdForUpdate(reservationId)
+                            .orElseThrow(() -> new RuntimeException(
+                                    "Reservation Not Found"));
+
+            // 4. Recheck status and expiry after acquiring locks.
+            if (reservation.getStatus() != ReservationStatus.AVAILABLE) {
+                continue;
+            }
+
+            if (reservation.getAvailableUntil() == null
+                    || reservation.getAvailableUntil().isAfter(now)) {
+                continue;
+            }
+
+            // 5. Mark reservation as expired.
+            reservation.setStatus(ReservationStatus.EXPIRED);
+            reservationRepository.save(reservation);
+
+            // 6. Promote the next pending reservation.
+            reservationPromotionService.promoteNextReservation(book.getId());
+        }
+    }
+
+
+
+
+
 
 }

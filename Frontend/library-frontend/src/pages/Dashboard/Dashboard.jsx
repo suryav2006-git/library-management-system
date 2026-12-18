@@ -1,6 +1,6 @@
 
 import { AutoAwesome } from '@mui/icons-material';
-
+import api from "../../config/api";
 import {
   Box,
   LinearProgress,
@@ -22,27 +22,98 @@ import StatesCard from './StatesCard';
 const Dashboard = () => {
   const [activeTab, setActiveTab] = React.useState(0);
 
+  const [myLoans, setMyLoans] = React.useState([]);
+  const [loadingLoans, setLoadingLoans] = React.useState(true);
+
+  const [reservations, setReservations] = React.useState([]);
+  const [loadingReservations, setLoadingReservations] = React.useState(true);
+
+  const [booksReadThisYear, setBooksReadThisYear] = React.useState(0);
+  const [reservationError, setReservationError] = React.useState("");
+
   const handleTabChange = (event, newValue) => {
     setActiveTab(newValue);
   };
 
+  React.useEffect(() => {
+      const fetchLoans = async () => {
+          try {
+              const response = await api.get(
+                  "/api/book-loans/my?page=0&size=20"
+              );
+
+              const loans = response.data.content || [];
+
+              const currentYear = new Date().getFullYear();
+
+              const returnedBooks = loans.filter(
+                  (loan) =>
+                      loan.status === "RETURNED" &&
+                      loan.returnDate &&
+                      new Date(loan.returnDate).getFullYear() === currentYear
+              );
+
+              setBooksReadThisYear(returnedBooks.length);
+
+              // Count only currently borrowed books
+              const activeLoans = loans.filter(
+                  (loan) =>
+                      loan.status === "CHECKED_OUT" ||
+                      loan.status === "OVERDUE"
+              );
+
+              setMyLoans(activeLoans);
+
+          } catch (err) {
+              console.error("Failed to fetch dashboard loans:", err);
+          } finally {
+              setLoadingLoans(false);
+          }
+      };
+
+      fetchLoans();
+  }, []);
+
+  React.useEffect(() => {
+      const fetchReservations = async () => {
+          try {
+              const response = await api.get(
+                  "/api/reservations/my?activeOnly=true&page=0&size=20"
+              );
+
+              setReservations(response.data.content || []);
+
+          } catch (err) {
+              console.error("Failed to fetch dashboard reservations:", err);
+
+              setReservationError(
+                  err.response?.data?.message ||
+                  "Unable to load your reservations."
+              );
+          } finally {
+              setLoadingReservations(false);
+          }
+      };
+
+      fetchReservations();
+  }, []);
+
   // Dashboard Statistics
   const stateData = statsConfig({
-    myLoans: [1, 2, 3],
-    reservations: [1, 2],
-    stats: {
-      readingStreak: 5
-    }
+      myLoans,
+      reservations,
+      stats: {
+          booksReadThisYear,
+          readingStreak: 5
+      }
   });
-
   // Reading Goal
   const readingGoal = 30;
-  const booksRead = 25;
+  const booksRead = booksReadThisYear;
 
-  const readingPercentage = Math.min(
-    (booksRead / readingGoal) * 100,
-    100
-  );
+  const readingPercentage = readingGoal > 0
+      ? Math.min((booksRead / readingGoal) * 100, 100)
+      : 0;
 
   return (
     <Box
@@ -123,15 +194,23 @@ const Dashboard = () => {
           }}
         >
           {stateData.map((item) => (
-            <StatesCard
-              key={item.id}
-              bgColor={item.bgColor}
-              textColor={item.textColor}
-              icon={item.icon}
-              value={item.value}
-              title={item.title}
-              subtitle={item.subtitle}
-            />
+              <StatesCard
+                  key={item.id}
+                  title={item.title}
+                  subtitle={item.subtitle}
+                  value={
+                      (
+                          (item.id === "loans" && loadingLoans) ||
+                          (item.id === "reservations" && loadingReservations) ||
+                          (item.id === "read" && loadingLoans)
+                      )
+                          ? "..."
+                          : item.value
+                  }
+                  icon={item.icon}
+                  bgColor={item.bgColor}
+                  textColor={item.textColor}
+              />
           ))}
         </Box>
 
@@ -169,7 +248,7 @@ const Dashboard = () => {
                   color: "text.primary"
                 }}
               >
-                2026 Reading Goal
+                {new Date().getFullYear()} Reading Goal
               </Typography>
 
               <Typography
@@ -299,7 +378,13 @@ const Dashboard = () => {
           {/* TAB CONTENT */}
           <Box sx={{ p: { xs: 1.5, sm: 2 } }}>
             {activeTab === 0 && <CurrentLoans />}
-            {activeTab === 1 && <Reservation />}
+            {activeTab === 1 && (
+                <Reservation
+                    reservations={reservations}
+                    loading={loadingReservations}
+                    error={reservationError}
+                />
+            )}
             {activeTab === 2 && <ReadingHistory />}
             {activeTab === 3 && <Recommendation />}
           </Box>

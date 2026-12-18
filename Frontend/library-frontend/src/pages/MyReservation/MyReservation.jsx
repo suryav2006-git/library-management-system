@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+
+import React, { useEffect, useState } from "react";
 
 import {
     AccessAlarm,
@@ -13,29 +14,83 @@ import {
     Grid,
     Tabs,
     Tab,
+    CircularProgress,
+    Alert,
+    Button,
+    Dialog,
+    DialogTitle,
+    DialogContent,
+    DialogContentText,
+    DialogActions,
+    Snackbar,
 } from "@mui/material";
 
-import { useTheme } from "@mui/material/styles";
+// import { useTheme } from "@mui/material/styles";
 
+import api from "../../config/api";
 import MyReservationCard from "./MyReservationCard";
-import { myReservation } from "./reservation";
 import { tabs } from "./tabs";
 
 const MyReservation = () => {
-    const theme = useTheme();
+    // const theme = useTheme();
 
     const [activeTab, setActiveTab] = useState(0);
+    const [reservations, setReservations] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
+    const [selectedReservation, setSelectedReservation] = useState(null);
+    const [cancelling, setCancelling] = useState(false);
+    const [notification, setNotification] = useState({
+        open: false,
+        message: "",
+        severity: "success",
+    });
+
+    // Fetch logged-in user's reservations
+    const fetchReservations = async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const response = await api.get("/api/reservations/my", {
+                params: {
+                    page: 0,
+                    size: 20,
+                    sortBy: "reservedAt",
+                    sortDirection: "DESC",
+                },
+            });
+
+            setReservations(response.data.content || []);
+
+        } catch (err) {
+            console.error("Failed to fetch reservations:", err);
+
+            setError(
+                err.response?.data?.message ||
+                "Unable to load reservations. Please try again."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchReservations();
+    }, []);
+
+    // Statistics from actual backend data
     const stats = [
         {
             title: "Total Reservations",
-            value: myReservation.length,
+            value: reservations.length,
             icon: <Book />,
             color: "#7c3aed",
         },
         {
             title: "Active Reservations",
-            value: myReservation.filter(
+            value: reservations.filter(
                 (reservation) =>
                     reservation.status === "PENDING" ||
                     reservation.status === "AVAILABLE"
@@ -45,8 +100,9 @@ const MyReservation = () => {
         },
         {
             title: "Available Books",
-            value: myReservation.filter(
-                (reservation) => reservation.status === "AVAILABLE"
+            value: reservations.filter(
+                (reservation) =>
+                    reservation.status === "AVAILABLE"
             ).length,
             icon: <CalendarToday />,
             color: "#16a34a",
@@ -57,10 +113,59 @@ const MyReservation = () => {
 
     const filteredReservations =
         selectedStatus === "ALL"
-            ? myReservation
-            : myReservation.filter(
-                (reservation) => reservation.status === selectedStatus
+            ? reservations
+            : reservations.filter(
+                (reservation) =>
+                    reservation.status === selectedStatus
             );
+
+    // Open confirmation dialog
+    const handleCancelReservation = (reservation) => {
+        setSelectedReservation(reservation);
+    };
+
+    // Close confirmation dialog
+    const handleCloseCancelDialog = () => {
+        if (cancelling) return;
+        setSelectedReservation(null);
+    };
+
+    // Confirm cancellation
+    const confirmCancelReservation = async () => {
+        if (!selectedReservation || cancelling) return;
+
+        try {
+            setCancelling(true);
+
+            await api.delete(
+                `/api/reservations/${selectedReservation.id}`
+            );
+
+            setSelectedReservation(null);
+
+            setNotification({
+                open: true,
+                message: "Reservation cancelled successfully!",
+                severity: "success",
+            });
+
+            await fetchReservations();
+
+        } catch (err) {
+            console.error("Cancellation failed:", err);
+
+            setNotification({
+                open: true,
+                message:
+                    err.response?.data?.message ||
+                    "Unable to cancel reservation. Please try again.",
+                severity: "error",
+            });
+
+        } finally {
+            setCancelling(false);
+        }
+    };
 
     return (
         <Box
@@ -177,42 +282,130 @@ const MyReservation = () => {
                 </Tabs>
             </Paper>
 
-            {/* Reservation Cards */}
-            {filteredReservations.length > 0 ? (
-                <Grid container spacing={3}>
-                    {filteredReservations.map((reservation) => (
-                        <Grid
-                            item
-                            xs={12}
-                            md={6}
-                            lg={4}
-                            key={reservation.id}
-                        >
-                            <MyReservationCard reservation={reservation} />
-                        </Grid>
-                    ))}
-                </Grid>
-            ) : (
-                <Paper
-                    elevation={0}
-                    sx={{
-                        p: 5,
-                        textAlign: "center",
-                        borderRadius: 3,
-                        bgcolor: "background.paper",
-                        border: 1,
-                        borderColor: "divider",
-                    }}
+            {/* Loading */}
+            {loading && (
+                <Box
+                    display="flex"
+                    justifyContent="center"
+                    py={5}
                 >
-                    <Typography variant="h6" fontWeight={600}>
-                        No Reservations Found
-                    </Typography>
-
-                    <Typography color="text.secondary" sx={{ mt: 1 }}>
-                        There are no reservations under this category.
-                    </Typography>
-                </Paper>
+                    <CircularProgress />
+                </Box>
             )}
+
+            {/* Error */}
+            {!loading && error && (
+                <Alert severity="error">
+                    {error}
+                </Alert>
+            )}
+
+            {/* Reservation Cards */}
+            {!loading && !error && (
+                filteredReservations.length > 0 ? (
+                    <Grid container spacing={3}>
+                        {filteredReservations.map((reservation) => (
+                            <Grid
+                                item
+                                xs={12}
+                                md={6}
+                                lg={4}
+                                key={reservation.id}
+                            >
+                                <MyReservationCard
+                                    reservation={reservation}
+                                    onCancel={() => handleCancelReservation(reservation)}
+                                    cancelling={cancelling && selectedReservation?.id === reservation.id}
+                                />
+                            </Grid>
+                        ))}
+                    </Grid>
+                ) : (
+                    <Paper
+                        elevation={0}
+                        sx={{
+                            p: 5,
+                            textAlign: "center",
+                            borderRadius: 3,
+                            bgcolor: "background.paper",
+                            border: 1,
+                            borderColor: "divider",
+                        }}
+                    >
+                        <Typography variant="h6" fontWeight={600}>
+                            No Reservations Found
+                        </Typography>
+
+                        <Typography color="text.secondary" sx={{ mt: 1 }}>
+                            There are no reservations under this category.
+                        </Typography>
+                    </Paper>
+                )
+            )}
+
+
+        {/* Cancellation Confirmation Dialog */}
+        <Dialog
+            open={Boolean(selectedReservation)}
+            onClose={handleCloseCancelDialog}
+            maxWidth="xs"
+            fullWidth
+        >
+            <DialogTitle fontWeight={700}>
+                Cancel Reservation?
+            </DialogTitle>
+
+            <DialogContent>
+                <DialogContentText>
+                    Are you sure you want to cancel your reservation for{" "}
+                    <strong>{selectedReservation?.bookTitle}</strong>?
+                    This action cannot be undone.
+                </DialogContentText>
+            </DialogContent>
+
+            <DialogActions sx={{ p: 2 }}>
+                <Button
+                    onClick={handleCloseCancelDialog}
+                    disabled={cancelling}
+                    color="inherit"
+                >
+                    Keep Reservation
+                </Button>
+
+                <Button
+                    onClick={confirmCancelReservation}
+                    disabled={cancelling}
+                    color="error"
+                    variant="contained"
+                >
+                    {cancelling ? "Cancelling..." : "Confirm Cancellation"}
+                </Button>
+            </DialogActions>
+        </Dialog>
+
+        {/* Success / Error Notification */}
+        <Snackbar
+            open={notification.open}
+            autoHideDuration={4000}
+            onClose={() =>
+                setNotification((prev) => ({ ...prev, open: false }))
+            }
+            anchorOrigin={{
+                vertical: "bottom",
+                horizontal: "right",
+            }}
+        >
+            <Alert
+                severity={notification.severity}
+                variant="filled"
+                onClose={() =>
+                    setNotification((prev) => ({ ...prev, open: false }))
+                }
+            >
+                {notification.message}
+            </Alert>
+        </Snackbar>
+
         </Box>
     );
 };

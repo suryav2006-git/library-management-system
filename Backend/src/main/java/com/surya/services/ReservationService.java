@@ -20,4 +20,5 @@ public interface ReservationService {
 
     PageResponse<ReservationDTO> searchReservations(ReservationSearchRequest searchRequest);
 
+
 }

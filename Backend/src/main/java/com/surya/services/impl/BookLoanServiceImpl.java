@@ -4,12 +4,19 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.stream.Collectors;
+import com.surya.services.ReservationPromotionService;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+
+import com.surya.domain.ReservationStatus;
+import com.surya.modal.Reservation;
+import com.surya.repository.ReservationRepository;
 
 import com.surya.domain.BookLoanStatus;
 import com.surya.domain.BookLoanType;
@@ -30,6 +37,9 @@ import com.surya.repository.BookRepository;
 import com.surya.services.BookLoanService;
 import com.surya.services.SubscriptionService;
 import com.surya.services.UserService;
+import java.util.Optional;
+import org.springframework.transaction.annotation.Transactional;
+
 
 import lombok.RequiredArgsConstructor;
 
@@ -42,6 +52,9 @@ public class BookLoanServiceImpl implements BookLoanService {
     private final SubscriptionService subscriptionService;
     private final BookRepository bookRepository;
     private final BookLoanMapper bookLoanMapper;
+    private final ReservationRepository reservationRepository;
+    private final ReservationPromotionService reservationPromotionService;
+
 
     @Override
     public BookLoanDTO checkoutBook(CheckoutRequest checkoutRequest) throws Exception {
@@ -52,19 +65,30 @@ public class BookLoanServiceImpl implements BookLoanService {
     }
 
     @Override
-    public BookLoanDTO checkoutBookForUser(Long userId, CheckoutRequest checkoutRequest) throws Exception {
+    @Transactional(rollbackFor = Exception.class)
+    public BookLoanDTO checkoutBookForUser(
+            Long userId, CheckoutRequest checkoutRequest) throws Exception {
 
         User user = userService.findById(userId);
 
-        SubscriptionDTO subscription = subscriptionService.getUsersActiveSubscription(user.getId());
+        SubscriptionDTO subscription =
+                subscriptionService.getUsersActiveSubscription(user.getId());
 
-        Book book = bookRepository.findById(checkoutRequest.getBookId())
-                .orElseThrow(
-                        () -> new BookException("Book Not Found With Id" + checkoutRequest.getBookId()));
+        // 1. Lock the book first.
+        Book book = bookRepository.findByIdForUpdate(checkoutRequest.getBookId())
+                .orElseThrow(() -> new BookException(
+                        "Book Not Found With Id " + checkoutRequest.getBookId()));
 
         if (!book.getActive()) {
             throw new BookException("Book is Not active");
         }
+
+        // 2. Check whether another user has an available reservation.
+        if (reservationRepository.hasAvailableReservationForAnotherUser(
+                book.getId(), userId, LocalDateTime.now())) {
+            throw new BookException("This book is reserved for another user");
+        }
+
         if (book.getAvailableCopies() <= 0) {
             throw new BookException("Book is Not Available");
         }
@@ -73,19 +97,24 @@ public class BookLoanServiceImpl implements BookLoanService {
             throw new BookException("Book Already Has Active Checkout");
         }
 
-        long activeCheckouts = bookLoanRepository.countActiveBookLoansByUser(userId);
+        long activeCheckouts =
+                bookLoanRepository.countActiveBookLoansByUser(userId);
+
         int maxBookAllowed = subscription.getMaxBooksAllowed();
 
         if (activeCheckouts >= maxBookAllowed) {
-            throw new Exception("You Have Reached You Maximum Allowed Book Count");
+            throw new Exception(
+                    "You Have Reached You Maximum Allowed Book Count");
         }
 
-        long overdueCount = bookLoanRepository.countOverdueBookLoansByUser(userId);
+        long overdueCount =
+                bookLoanRepository.countOverdueBookLoansByUser(userId);
 
         if (overdueCount > 0) {
             throw new Exception("First Return Old Overdue Book!");
         }
 
+        // 3. Create the loan.
         BookLoan bookLoan = BookLoan.builder()
                 .user(user)
                 .book(book)
@@ -105,49 +134,88 @@ public class BookLoanServiceImpl implements BookLoanService {
 
         BookLoan savedBookLoan = bookLoanRepository.save(bookLoan);
 
+        // 4. Find this user's AVAILABLE reservation.
+        Optional<Reservation> availableReservation =
+                reservationRepository
+                        .findFirstByBook_IdAndUser_IdAndStatusOrderByQueuePositionAsc(
+                                book.getId(),
+                                userId,
+                                ReservationStatus.AVAILABLE);
+
+        // 5. Lock and recheck the reservation before fulfilling it.
+        if (availableReservation.isPresent()) {
+
+            Long reservationId = availableReservation.get().getId();
+
+            Reservation reservation =
+                    reservationRepository.findByIdForUpdate(reservationId)
+                            .orElseThrow(() -> new BookException(
+                                    "Reservation Not Found"));
+
+            if (reservation.getStatus() == ReservationStatus.AVAILABLE) {
+                reservation.setStatus(ReservationStatus.FULFILLED);
+                reservation.setFulfilledAt(LocalDateTime.now());
+
+                reservationRepository.save(reservation);
+            }
+        }
+
         return bookLoanMapper.toDTO(savedBookLoan);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public BookLoanDTO checkinBook(CheckinRequest checkinRequest) throws Exception {
 
-        BookLoan bookLoan = bookLoanRepository.findById(checkinRequest.getBookLoanId())
-                .orElseThrow(
-                        () -> new Exception("Bookloan Not Found"));
+        // 1. Read the loan to identify its associated book.
+        BookLoan existingLoan = bookLoanRepository.findById(
+                checkinRequest.getBookLoanId())
+                .orElseThrow(() -> new Exception("Bookloan Not Found"));
+
+        Long bookId = existingLoan.getBook().getId();
+
+        // 2. Lock the book first.
+        Book book = bookRepository.findByIdForUpdate(bookId)
+                .orElseThrow(() -> new BookException("Book Not Found"));
+
+        // 3. Lock the loan row.
+        BookLoan bookLoan = bookLoanRepository.findByIdForUpdate(
+                checkinRequest.getBookLoanId())
+                .orElseThrow(() -> new Exception("Bookloan Not Found"));
+
+        // 4. Validate loan status after acquiring locks.
         if (!bookLoan.isActive()) {
             throw new Exception("Book Loan is NOT Active");
         }
 
-        bookLoan.setReturnDate(LocalDate.now());
-
+        // 5. Determine return condition.
         BookLoanStatus condition = checkinRequest.getCondition();
 
         if (condition == null) {
             condition = BookLoanStatus.RETURNED;
         }
 
+        bookLoan.setReturnDate(LocalDate.now());
         bookLoan.setStatus(condition);
-
-        // todo Fine
-
         bookLoan.setOverdueDays(0);
         bookLoan.setIsOverdue(false);
-
         bookLoan.setNotes("Book Returned By User");
 
-        if (condition != BookLoanStatus.LOST) {
-            Book book = bookLoan.getBook();
+        // 6. Update available copies only for a successful return.
+        if (condition == BookLoanStatus.RETURNED) {
+
             book.setAvailableCopies(book.getAvailableCopies() + 1);
             bookRepository.save(book);
 
-            // todo process next reservation
-
+            reservationPromotionService.promoteNextReservation(book.getId());
         }
 
+        // 7. Save the updated loan.
         BookLoan savedBookLoan = bookLoanRepository.save(bookLoan);
 
         return bookLoanMapper.toDTO(savedBookLoan);
     }
+
 
     @Override
     public BookLoanDTO renewCheckout(RenewalRequest renewalRequest) throws Exception {
