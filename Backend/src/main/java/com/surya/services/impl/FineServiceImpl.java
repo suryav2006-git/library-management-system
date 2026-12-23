@@ -29,6 +29,7 @@ import com.surya.repository.FineRepository;
 import com.surya.services.FineService;
 import com.surya.services.PaymentService;
 import com.surya.services.UserService;
+import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 
@@ -92,6 +93,7 @@ public class FineServiceImpl implements FineService {
     }
 
     @Override
+    @Transactional
     public void markFineAsPaid(Long fineId, Long amount, String transactionId) throws Exception {
 
         Fine fine = fineRepository.findById(fineId)

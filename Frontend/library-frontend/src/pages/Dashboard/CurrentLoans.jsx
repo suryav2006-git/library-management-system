@@ -119,7 +119,7 @@ const CurrentLoans = () => {
                     {loans.map((loan) => (
                         <CurrentLoanCard
                             loan={loan}
-                            key={loan.Id}
+                            key={loan.id}
                         />
                     ))}
                 </Box>

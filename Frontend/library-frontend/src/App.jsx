@@ -12,6 +12,7 @@ import UserLayout from './pages/UserLayout/UserLayout'
 import Wishlist from "./pages/Wishlist/Wishlist";
 import Login from "./pages/Login/Login";
 import Signup from "./pages/Signup/Signup";
+import PaymentSuccess from "./pages/PaymentSuccess/PaymentSuccess";
 
 function App() {
 
@@ -23,6 +24,12 @@ function App() {
         {/* Authentication Routes */}
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+
+        {/* Payment Callback Route */}
+        <Route
+          path="/payment-success"
+          element={<PaymentSuccess />}
+        />
 
         {/* User Routes */}
         <Route element={<UserLayout />} >

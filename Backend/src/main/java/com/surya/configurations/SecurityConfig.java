@@ -3,6 +3,8 @@ package com.surya.configurations;
 import java.util.Arrays;
 import java.util.Collections;
 
+import org.springframework.http.HttpMethod;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -30,10 +32,14 @@ public SecurityFilterChain securityFilterChain(
                 .sessionManagement(management -> management.sessionCreationPolicy(
                         SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(Authorize -> Authorize
-                        .requestMatchers("/api/subscription-plans/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/**").authenticated()
-                        .anyRequest().permitAll())
+                    .requestMatchers("/api/subscription-plans/admin/**").hasRole("ADMIN")
+                    .requestMatchers("/api/book-loans/admin/**").hasRole("ADMIN")
+                    .requestMatchers("/api/fines/waive").hasRole("ADMIN")
+                    .requestMatchers("/api/fines").hasRole("ADMIN")
+                    .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.GET, "/api/payments").hasRole("ADMIN")
+                    .requestMatchers("/api/**").authenticated()
+                    .anyRequest().permitAll())
                 .addFilterBefore(new JwtValidator(secret), BasicAuthenticationFilter.class)
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))

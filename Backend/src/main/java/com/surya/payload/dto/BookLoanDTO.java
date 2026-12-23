@@ -16,7 +16,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class BookLoanDTO {
 
-    private Long Id;
+    private Long id;
 
     private Long userId;
 

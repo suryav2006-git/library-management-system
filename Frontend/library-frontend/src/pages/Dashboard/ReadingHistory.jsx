@@ -127,7 +127,7 @@ const ReadingHistory = () => {
             >
                 {books.map((book) => (
                     <Box
-                        key={book.Id || book.id}
+                        key={book.Id}
                         sx={{
                             display: "flex",
                             gap: 2,

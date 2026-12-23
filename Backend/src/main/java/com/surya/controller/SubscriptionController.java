@@ -73,12 +73,12 @@ public class SubscriptionController {
         return ResponseEntity.ok(subscription);
     }
 
-    @PostMapping("/activate")
-    public ResponseEntity<?> activateSubscription(
-            @RequestParam Long subscriptionId,
-            @RequestParam Long paymentId) throws SubscriptionException {
-        SubscriptionDTO subscription = subscriptionService.activateSubscription(subscriptionId, paymentId);
-        return ResponseEntity.ok(subscription);
-    }
+    // @PostMapping("/activate")
+    // public ResponseEntity<?> activateSubscription(
+    //         @RequestParam Long subscriptionId,
+    //         @RequestParam Long paymentId) throws SubscriptionException {
+    //     SubscriptionDTO subscription = subscriptionService.activateSubscription(subscriptionId, paymentId);
+    //     return ResponseEntity.ok(subscription);
+    // }
 
 }

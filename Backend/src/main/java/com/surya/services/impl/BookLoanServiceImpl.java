@@ -12,6 +12,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import com.surya.domain.FineStatus;
+import com.surya.domain.FineType;
+import com.surya.modal.Fine;
+import com.surya.repository.FineRepository;
+
 import java.time.LocalDateTime;
 
 import com.surya.domain.ReservationStatus;
@@ -54,9 +59,11 @@ public class BookLoanServiceImpl implements BookLoanService {
     private final BookLoanMapper bookLoanMapper;
     private final ReservationRepository reservationRepository;
     private final ReservationPromotionService reservationPromotionService;
+    private final FineRepository fineRepository;
 
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public BookLoanDTO checkoutBook(CheckoutRequest checkoutRequest) throws Exception {
 
         User user = userService.getCurrentUser();
@@ -292,29 +299,81 @@ public class BookLoanServiceImpl implements BookLoanService {
         return convertToPageResponse(bookLoanPage);
     }
 
+
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int updateOverdueBookLoan() {
 
+        LocalDate today = LocalDate.now();
+
         Pageable pageable = PageRequest.of(0, 1000);
-        Page<BookLoan> overduePage = bookLoanRepository.findOverdueBookLoans(LocalDate.now(), pageable);
+
+        Page<BookLoan> overduePage =
+                bookLoanRepository.findOverdueBookLoans(today, pageable);
 
         int updateCount = 0;
 
-        for (BookLoan bookLoan : overduePage.getContent()) {
+        for (BookLoan overdueLoan : overduePage.getContent()) {
+
+            // Lock and reload the loan before processing.
+            Optional<BookLoan> lockedLoan =
+                    bookLoanRepository.findByIdForUpdate(overdueLoan.getId());
+
+            if (lockedLoan.isEmpty()) {
+                continue;
+            }
+
+            BookLoan bookLoan = lockedLoan.get();
+
+            // Ignore loans that are no longer active.
+            if (bookLoan.getStatus() != BookLoanStatus.CHECKED_OUT
+                    && bookLoan.getStatus() != BookLoanStatus.OVERDUE) {
+                continue;
+            }
+
+            int overdueDays =
+                    calculateOverDueDate(bookLoan.getDueDate(), today);
+
+            // Update overdue information.
+            bookLoan.setOverdueDays(overdueDays);
+            bookLoan.setIsOverdue(true);
+
             if (bookLoan.getStatus() == BookLoanStatus.CHECKED_OUT) {
                 bookLoan.setStatus(BookLoanStatus.OVERDUE);
-                bookLoan.setIsOverdue(true);
-
-                int overdueDays = calculateOverDueDate(bookLoan.getDueDate(), LocalDate.now());
-
-                // todo Calculate Fine
-
-                bookLoanRepository.save(bookLoan);
                 updateCount++;
             }
+
+            // Generate a one-time fine after 3 grace days.
+            if (overdueDays > 3) {
+
+                boolean fineAlreadyExists =
+                        fineRepository.findByBookLoanIdAndType(
+                                bookLoan.getId(),
+                                FineType.OVERDUE
+                        ).isPresent();
+
+                if (!fineAlreadyExists) {
+
+                    Fine fine = Fine.builder()
+                            .user(bookLoan.getUser())
+                            .bookLoan(bookLoan)
+                            .type(FineType.OVERDUE)
+                            .amount(150L)
+                            .status(FineStatus.PENDING)
+                            .reason("Overdue book return")
+                            .notes("One-time fixed fine after 3 grace days")
+                            .build();
+
+                    fineRepository.save(fine);
+                }
+            }
+
+            bookLoanRepository.save(bookLoan);
         }
+
         return updateCount;
     }
+
 
     private Pageable createPageable(int page, int size, String sortBy, String sortDirection) {
         size = Math.min(size, 100);

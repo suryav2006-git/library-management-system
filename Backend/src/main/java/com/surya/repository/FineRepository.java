@@ -1,6 +1,7 @@
 package com.surya.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -30,4 +31,9 @@ public interface FineRepository extends JpaRepository<Fine, Long> {
         List<Fine> findByUserId(Long userId);
 
         List<Fine> findByUserIdAndType(Long userId, FineType type);
+
+        Optional<Fine> findByBookLoanIdAndType(
+                Long bookLoanId,
+                FineType type
+        );
 }

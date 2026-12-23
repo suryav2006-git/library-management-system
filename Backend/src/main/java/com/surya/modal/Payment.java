@@ -40,6 +40,9 @@ public class Payment {
     @ManyToOne
     private Subscription subscription;
 
+    @ManyToOne
+    private Fine fine;
+
     @Enumerated(EnumType.STRING)
     private PaymentType paymentType;
 

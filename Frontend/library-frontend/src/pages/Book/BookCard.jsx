@@ -1,5 +1,5 @@
 
-import { Person, MenuBook } from "@mui/icons-material";
+import { Person, MenuBook, BookmarkAdd } from "@mui/icons-material";
 import { useNavigate } from "react-router";
 import {
     Alert,
@@ -38,15 +38,56 @@ const BookCard = ({ book }) => {
     const [checkoutError, setCheckoutError] = React.useState("");
     const [checkoutSuccess, setCheckoutSuccess] = React.useState("");
 
+    // Current user's active loan state
+    const [alreadyCheckedOut, setAlreadyCheckedOut] = React.useState(false);
+    const [checkingLoan, setCheckingLoan] = React.useState(false);
+
     // Reservation states
     const [reserving, setReserving] = React.useState(false);
     const [reservationError, setReservationError] = React.useState("");
     const [reservationSuccess, setReservationSuccess] = React.useState("");
 
+    // Wishlist states
+    const [addingToWishlist, setAddingToWishlist] = React.useState(false);
+    const [wishlistError, setWishlistError] = React.useState("");
+    const [wishlistSuccess, setWishlistSuccess] = React.useState("");
+
     // Fetch Book Details
     const fetchBookDetails = async () => {
         const response = await api.get(`/api/books/${book.id}`);
         setSelectedBook(response.data);
+    };
+
+    // Check whether the current user already has an active loan for this book
+    const checkExistingLoan = async () => {
+        setCheckingLoan(true);
+
+        try {
+            const response = await api.get(
+                "/api/book-loans/my",
+                {
+                    params: {
+                        page: 0,
+                        size: 100
+                    }
+                }
+            );
+
+            const loans = response.data.content || [];
+
+            const existingLoan = loans.some(
+                (loan) =>
+                    loan.bookId === book.id &&
+                    ["CHECKED_OUT", "OVERDUE"].includes(loan.status)
+            );
+
+            setAlreadyCheckedOut(existingLoan);
+
+        } catch (err) {
+            console.error("Error checking existing loan:", err);
+        } finally {
+            setCheckingLoan(false);
+        }
     };
 
     // Fetch Active Subscription
@@ -86,10 +127,11 @@ const BookCard = ({ book }) => {
 
         setSelectedBook(null);
 
-        // Fetch book details and subscription independently
+        // Fetch book details, subscription, and existing loan independently
         const results = await Promise.allSettled([
             fetchBookDetails(),
-            fetchSubscription()
+            fetchSubscription(),
+            checkExistingLoan()
         ]);
 
         if (results[0].status === "rejected") {
@@ -125,6 +167,8 @@ const BookCard = ({ book }) => {
             setCheckoutSuccess(
                 `${selectedBook.title} checked out successfully!`
             );
+
+            setAlreadyCheckedOut(true);
 
             // Refresh book details to update available copies
             await fetchBookDetails();
@@ -174,6 +218,42 @@ const BookCard = ({ book }) => {
 
         } finally {
             setReserving(false);
+        }
+    };
+
+    // Add Book To Wishlist
+    const handleAddToWishlist = async () => {
+        if (!selectedBook) return;
+
+        setAddingToWishlist(true);
+        setWishlistError("");
+        setWishlistSuccess("");
+
+        try {
+            await api.post(
+                `/api/wishlist/add/${selectedBook.id}`,
+                null,
+                {
+                    params: {
+                        notes: "Added to wishlist by user"
+                    }
+                }
+            );
+
+            setWishlistSuccess(
+                `${selectedBook.title} added to your wishlist!`
+            );
+
+        } catch (err) {
+            console.error("Wishlist error:", err);
+
+            setWishlistError(
+                err.response?.data?.message ||
+                "Unable to add this book to your wishlist. Please try again."
+            );
+
+        } finally {
+            setAddingToWishlist(false);
         }
     };
 
@@ -661,6 +741,19 @@ const BookCard = ({ book }) => {
                                     </Alert>
                                 )}
 
+                                {/* Wishlist Messages */}
+                                {wishlistSuccess && (
+                                    <Alert severity="success" sx={{ mb: 2 }}>
+                                        {wishlistSuccess}
+                                    </Alert>
+                                )}
+
+                                {wishlistError && (
+                                    <Alert severity="error" sx={{ mb: 2 }}>
+                                        {wishlistError}
+                                    </Alert>
+                                )}
+
                             </Box>
 
                         </Box>
@@ -670,9 +763,38 @@ const BookCard = ({ book }) => {
 
                 <DialogActions sx={{ p: 2, gap: 1 }}>
 
+                    <Button
+                        variant="outlined"
+                        color="secondary"
+                        startIcon={<BookmarkAdd />}
+                        disabled={addingToWishlist || !!wishlistSuccess}
+                        onClick={handleAddToWishlist}
+                    >
+                        {addingToWishlist
+                            ? "Adding..."
+                            : wishlistSuccess
+                                ? "Added to Wishlist"
+                                : "Add to Wishlist"}
+                    </Button>
+
                     {/* Checkout / Reservation Button */}
                     {!loading && !error && bookDetails && (
-                        hasAvailableCopies ? (
+                        checkingLoan ? (
+                            <Button
+                                variant="contained"
+                                disabled
+                            >
+                                Checking Loan...
+                            </Button>
+                        ) : alreadyCheckedOut ? (
+                            <Button
+                                variant="contained"
+                                color="success"
+                                disabled
+                            >
+                                Already Checked Out
+                            </Button>
+                        ) : hasAvailableCopies ? (
                             <Button
                                 variant="contained"
                                 color="primary"

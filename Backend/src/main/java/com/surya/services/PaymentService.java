@@ -14,6 +14,10 @@ public interface PaymentService {
 
     PaymentDTO verifyPayment(PaymentVerifyRequest req) throws Exception;
 
+    PaymentDTO reconcilePayment(String transactionId) throws Exception;
+
     Page<PaymentDTO> getAllPayments(Pageable pageable);
+
+    Page<PaymentDTO> getMyPayments(Pageable pageable) throws Exception;
 
 }

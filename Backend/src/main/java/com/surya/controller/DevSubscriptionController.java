@@ -20,6 +20,9 @@ import com.surya.repository.SubscriptionPlanRepository;
 import com.surya.repository.SubscriptionRepository;
 import com.surya.services.UserService;
 
+import com.surya.exception.SubscriptionException;
+import com.surya.services.SubscriptionService;
+
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -32,6 +35,7 @@ public class DevSubscriptionController {
     private final SubscriptionPlanRepository planRepository;
     private final SubscriptionRepository subscriptionRepository;
     private final SubscriptionMapper subscriptionMapper;
+    private final SubscriptionService subscriptionService;
 
     @PostMapping("/activate")
     @Transactional
@@ -70,4 +74,32 @@ public class DevSubscriptionController {
 
         return ResponseEntity.ok(subscriptionMapper.toDTO(savedSubscription));
     }
+
+    @PostMapping("/activate-paid")
+    public ResponseEntity<SubscriptionDTO> activatePaidSubscription(
+            @RequestParam Long subscriptionId,
+            @RequestParam Long paymentId) throws Exception {
+
+        User user = userService.getCurrentUser();
+
+        Subscription subscription = subscriptionRepository
+                .findById(subscriptionId)
+                .orElseThrow(() -> new SubscriptionException(
+                        "Subscription Not Found"));
+
+        // Only allow the owner to activate their subscription
+        if (!subscription.getUser().getId().equals(user.getId())) {
+            throw new SubscriptionException(
+                    "You Cannot Activate Another User's Subscription");
+        }
+
+        SubscriptionDTO activatedSubscription =
+                subscriptionService.activateSubscription(
+                        subscriptionId,
+                        paymentId);
+
+        return ResponseEntity.ok(activatedSubscription);
+    }
+
+
 }

@@ -1,64 +1,107 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bookmark, Search } from "@mui/icons-material";
-import { Box } from "@mui/material";
+import {
+    Alert,
+    Box,
+    CircularProgress,
+    Snackbar,
+} from "@mui/material";
+
 import WishlistBookCard from "./WishlistBookCard";
 import { useAppTheme } from "../../theme/ThemeContext";
+import api from "../../config/api";
 import "./Wishlist.css";
 
-const initialBooks = [
-    {
-        id: 1,
-        title: "Lord of the Mysteries",
-        author: "Cuttlefish That Loves Diving",
-        category: "Fantasy",
-        status: "AVAILABLE",
-        coverColor: "purple",
-    },
-    {
-        id: 2,
-        title: "Omniscient Reader's Viewpoint",
-        author: "Sing Shong",
-        category: "Fantasy",
-        status: "AVAILABLE",
-        coverColor: "blue",
-    },
-    {
-        id: 3,
-        title: "The Wings of Fire",
-        author: "Tui T. Sutherland",
-        category: "Fantasy",
-        status: "UNAVAILABLE",
-        coverColor: "orange",
-    },
-    {
-        id: 4,
-        title: "I'm Not a Regressor",
-        author: "Unknown",
-        category: "Fantasy",
-        status: "AVAILABLE",
-        coverColor: "green",
-    },
-];
-
 const Wishlist = () => {
-    const [books, setBooks] = useState(initialBooks);
+    const [books, setBooks] = useState([]);
     const [searchTerm, setSearchTerm] = useState("");
+
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const [removingBookId, setRemovingBookId] = useState(null);
+
+    const [snackbar, setSnackbar] = useState({
+        open: false,
+        message: "",
+        severity: "success",
+    });
 
     const { mode } = useAppTheme();
     const isDark = mode === "dark";
 
-    const removeBook = (id) => {
-        setBooks((currentBooks) =>
-            currentBooks.filter((book) => book.id !== id)
-        );
+    // Fetch Wishlist
+    const fetchWishlist = async () => {
+        setLoading(true);
+        setError("");
+
+        try {
+            const response = await api.get(
+                "/api/wishlist/my-wishlist?page=0&size=20"
+            );
+
+            setBooks(response.data.content || []);
+
+        } catch (err) {
+            console.error("Error fetching wishlist:", err);
+
+            setError(
+                err.response?.data?.message ||
+                "Unable to load your wishlist. Please try again."
+            );
+        } finally {
+            setLoading(false);
+        }
     };
 
-    const filteredBooks = books.filter((book) =>
-        `${book.title} ${book.author}`
+    useEffect(() => {
+        fetchWishlist();
+    }, []);
+
+    // Remove Book From Wishlist
+    const removeBook = async (bookId) => {
+        setRemovingBookId(bookId);
+        setError("");
+
+        try {
+            await api.delete(`/api/wishlist/remove/${bookId}`);
+
+            setBooks((currentBooks) =>
+                currentBooks.filter(
+                    (item) => item.book.id !== bookId
+                )
+            );
+
+            setSnackbar({
+                open: true,
+                message: "Book removed from your wishlist.",
+                severity: "success",
+            });
+
+        } catch (err) {
+            console.error("Error removing wishlist book:", err);
+
+            setSnackbar({
+                open: true,
+                message:
+                    err.response?.data?.message ||
+                    "Unable to remove this book. Please try again.",
+                severity: "error",
+            });
+        } finally {
+            setRemovingBookId(null);
+        }
+    };
+
+    // Search Wishlist
+    const filteredBooks = books.filter((item) => {
+        const book = item.book;
+
+        return `${book?.title || ""} ${book?.author || ""}`
             .toLowerCase()
-            .includes(searchTerm.toLowerCase())
-    );
+            .includes(searchTerm.toLowerCase());
+    });
 
     const wishlistStyles = {
         "--wishlist-paper": isDark ? "#1e293b" : "#ffffff",
@@ -106,30 +149,94 @@ const Wishlist = () => {
                 />
             </div>
 
-            {/* Book Grid */}
-            {filteredBooks.length > 0 ? (
-                <div className="wishlist-grid">
-                    {filteredBooks.map((book) => (
-                        <WishlistBookCard
-                            key={book.id}
-                            book={book}
-                            onRemove={removeBook}
-                        />
-                    ))}
-                </div>
-            ) : (
-                <div className="wishlist-empty">
-                    <Bookmark />
-
-                    <h2>No books found</h2>
-
-                    <p>
-                        {books.length === 0
-                            ? "Your wishlist is empty. Add books you want to read."
-                            : "Try searching with another book title or author."}
-                    </p>
-                </div>
+            {/* Loading */}
+            {loading && (
+                <Box
+                    sx={{
+                        display: "flex",
+                        justifyContent: "center",
+                        py: 6,
+                    }}
+                >
+                    <CircularProgress />
+                </Box>
             )}
+
+            {/* Error */}
+            {!loading && error && (
+                <Alert
+                    severity="error"
+                    sx={{ mb: 3 }}
+                    action={
+                        <button onClick={fetchWishlist}>
+                            Retry
+                        </button>
+                    }
+                >
+                    {error}
+                </Alert>
+            )}
+
+            {/* Book Grid */}
+            {!loading && !error && (
+                filteredBooks.length > 0 ? (
+                    <div className="wishlist-grid">
+                        {filteredBooks.map((item) => (
+                            <WishlistBookCard
+                                key={item.id}
+                                book={item.book}
+                                onRemove={removeBook}
+                                removing={removingBookId === item.book.id}
+                            />
+                        ))}
+                    </div>
+                ) : (
+                    <div className="wishlist-empty">
+                        <Bookmark />
+
+                        <h2>
+                            {books.length === 0
+                                ? "Your wishlist is empty"
+                                : "No books found"}
+                        </h2>
+
+                        <p>
+                            {books.length === 0
+                                ? "Add books you want to read from the Browse Books page."
+                                : "Try searching with another book title or author."}
+                        </p>
+                    </div>
+                )
+            )}
+
+            {/* Feedback */}
+            <Snackbar
+                open={snackbar.open}
+                autoHideDuration={3000}
+                onClose={() =>
+                    setSnackbar((previous) => ({
+                        ...previous,
+                        open: false,
+                    }))
+                }
+                anchorOrigin={{
+                    vertical: "bottom",
+                    horizontal: "center",
+                }}
+            >
+                <Alert
+                    severity={snackbar.severity}
+                    variant="filled"
+                    onClose={() =>
+                        setSnackbar((previous) => ({
+                            ...previous,
+                            open: false,
+                        }))
+                    }
+                >
+                    {snackbar.message}
+                </Alert>
+            </Snackbar>
         </Box>
     );
 };
