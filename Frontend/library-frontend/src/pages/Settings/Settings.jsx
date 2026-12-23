@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
     Alert,
@@ -8,6 +8,8 @@ import {
     Button,
     Chip,
     Divider,
+    IconButton,
+    InputAdornment,
     MenuItem,
     Paper,
     Snackbar,
@@ -24,12 +26,14 @@ import {
     Palette,
     Person,
     Save,
-    Security
+    Security,
+    Visibility,
+    VisibilityOff
 } from "@mui/icons-material";
 
+import api from "../../config/api";
 import { useAppTheme } from "../../theme/ThemeContext";
 import "./Settings.css";
-
 
 const Settings = () => {
 
@@ -38,11 +42,27 @@ const Settings = () => {
     const [activeTab, setActiveTab] = useState("profile");
 
     const [profile, setProfile] = useState({
-        name: "Surya",
-        email: "surya@example.com",
+        id: null,
+        name: "",
+        email: "",
         phone: "",
-        bio: "LibraryHub Member"
+        role: "",
+        authProvider: "LOCAL"
     });
+
+    const [originalProfile, setOriginalProfile] = useState(null);
+
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [changingPassword, setChangingPassword] = useState(false);
+
+    const [currentPassword, setCurrentPassword] = useState("");
+    const [newPassword, setNewPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+
+    const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+    const [showNewPassword, setShowNewPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
     const [notifications, setNotifications] = useState({
         email: true,
@@ -51,16 +71,183 @@ const Settings = () => {
         newBooks: false
     });
 
-    const [security, setSecurity] = useState({
-        twoFactor: false
-    });
-
     const [preferences, setPreferences] = useState({
         language: "English"
     });
 
-    const [snackbar, setSnackbar] = useState(false);
+    const [message, setMessage] = useState({
+        open: false,
+        severity: "success",
+        text: ""
+    });
 
+    const [profileError, setProfileError] = useState("");
+
+    // Load actual logged-in user profile.
+    useEffect(() => {
+
+        const fetchProfile = async () => {
+            try {
+                setLoading(true);
+                setProfileError("");
+
+                const response = await api.get("/api/users/profile");
+                const data = response.data;
+
+                const userProfile = {
+                    id: data.id,
+                    name: data.fullName || "",
+                    email: data.email || "",
+                    phone: data.phone || "",
+                    role: data.role || "",
+                    authProvider: data.authProvider || "LOCAL"
+                };
+
+                setProfile(userProfile);
+                setOriginalProfile(userProfile);
+
+            } catch (error) {
+                console.error("Failed to load profile:", error);
+
+                setProfileError(
+                    error.response?.data?.message ||
+                    error.response?.data ||
+                    "Unable to load your profile. Please try again."
+                );
+
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchProfile();
+
+    }, []);
+
+    const showMessage = (text, severity = "success") => {
+        setMessage({
+            open: true,
+            severity,
+            text
+        });
+    };
+
+    const handleProfileChange = (e) => {
+        setProfile((previous) => ({
+            ...previous,
+            [e.target.name]: e.target.value
+        }));
+    };
+
+    const handleSaveProfile = async (e) => {
+        e.preventDefault();
+
+        if (!profile.name.trim()) {
+            showMessage("Full name is required.", "error");
+            return;
+        }
+
+        try {
+            setSaving(true);
+
+            const response = await api.put("/api/users/profile", {
+                fullName: profile.name.trim(),
+                phone: profile.phone
+            });
+
+            const data = response.data;
+
+            const updatedProfile = {
+                ...profile,
+                name: data.fullName || profile.name,
+                email: data.email || profile.email,
+                phone: data.phone || "",
+                role: data.role || profile.role
+            };
+
+            setProfile(updatedProfile);
+            setOriginalProfile(updatedProfile);
+
+            showMessage("Profile updated successfully.");
+
+        } catch (error) {
+            console.error("Profile update failed:", error);
+
+            showMessage(
+                error.response?.data?.message ||
+                error.response?.data ||
+                "Failed to update profile.",
+                "error"
+            );
+
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleCancelProfile = () => {
+        if (originalProfile) {
+            setProfile(originalProfile);
+        }
+    };
+
+    const handleChangePassword = async (e) => {
+        e.preventDefault();
+
+        if (!currentPassword || !newPassword || !confirmPassword) {
+            showMessage("Please fill in all password fields.", "error");
+            return;
+        }
+
+        if (newPassword.length < 8 || newPassword.length > 72) {
+            showMessage(
+                "New password must be between 8 and 72 characters.",
+                "error"
+            );
+            return;
+        }
+
+        if (newPassword !== confirmPassword) {
+            showMessage("New passwords do not match.", "error");
+            return;
+        }
+
+        if (currentPassword === newPassword) {
+            showMessage(
+                "New password must be different from current password.",
+                "error"
+            );
+            return;
+        }
+
+        try {
+            setChangingPassword(true);
+
+            await api.put("/api/users/change-password", {
+                currentPassword,
+                newPassword
+            });
+
+            setCurrentPassword("");
+            setNewPassword("");
+            setConfirmPassword("");
+
+            showMessage("Password changed successfully.");
+
+        } catch (error) {
+            console.error("Password change failed:", error);
+
+            showMessage(
+                error.response?.data?.message ||
+                error.response?.data ||
+                "Failed to change password.",
+                "error"
+            );
+
+        } finally {
+            setChangingPassword(false);
+        }
+    };
 
     const settingsMenu = [
         {
@@ -87,26 +274,14 @@ const Settings = () => {
         }
     ];
 
-
-    const handleProfileChange = (e) => {
-        setProfile({
-            ...profile,
-            [e.target.name]: e.target.value
-        });
-    };
-
-
-    const handleSave = (e) => {
-        e.preventDefault();
-        setSnackbar(true);
-    };
-
-
     const renderContent = () => {
+
+        if (loading) {
+            return <Typography>Loading settings...</Typography>;
+        }
 
         switch (activeTab) {
 
-            // PROFILE SETTINGS
             case "profile":
                 return (
                     <Box>
@@ -120,8 +295,13 @@ const Settings = () => {
 
                         <Divider sx={{ my: 3 }} />
 
-                        <Box className="profile-avatar-section">
+                        {profileError && (
+                            <Alert severity="error" sx={{ mb: 3 }}>
+                                {profileError}
+                            </Alert>
+                        )}
 
+                        <Box className="profile-avatar-section">
                             <Avatar
                                 sx={{
                                     width: 90,
@@ -130,23 +310,21 @@ const Settings = () => {
                                     fontSize: 35
                                 }}
                             >
-                                {profile.name.charAt(0).toUpperCase()}
+                                {profile.name.charAt(0).toUpperCase() || "U"}
                             </Avatar>
 
                             <Box>
                                 <Typography fontWeight={600}>
-                                    Profile Picture
+                                    {profile.name}
                                 </Typography>
 
                                 <Typography variant="body2" color="text.secondary">
-                                    Your profile information is visible to your account.
+                                    Your account profile information.
                                 </Typography>
                             </Box>
-
                         </Box>
 
-                        <form onSubmit={handleSave}>
-
+                        <form onSubmit={handleSaveProfile}>
                             <Box className="settings-form-grid">
 
                                 <TextField
@@ -155,14 +333,14 @@ const Settings = () => {
                                     value={profile.name}
                                     onChange={handleProfileChange}
                                     fullWidth
+                                    required
                                 />
 
                                 <TextField
                                     label="Email Address"
-                                    name="email"
                                     value={profile.email}
-                                    onChange={handleProfileChange}
                                     fullWidth
+                                    disabled
                                 />
 
                                 <TextField
@@ -174,30 +352,37 @@ const Settings = () => {
                                 />
 
                                 <TextField
-                                    label="Bio"
-                                    name="bio"
-                                    value={profile.bio}
-                                    onChange={handleProfileChange}
+                                    label="Account Role"
+                                    value={profile.role}
                                     fullWidth
+                                    disabled
                                 />
 
                             </Box>
 
-                            <Button
-                                type="submit"
-                                variant="contained"
-                                startIcon={<Save />}
-                                className="settings-save-button"
-                            >
-                                Save Changes
-                            </Button>
+                            <Box sx={{ display: "flex", gap: 2, mt: 3 }}>
+                                <Button
+                                    type="submit"
+                                    variant="contained"
+                                    startIcon={<Save />}
+                                    className="settings-save-button"
+                                    disabled={saving || Boolean(profileError)}
+                                >
+                                    {saving ? "Saving..." : "Save Changes"}
+                                </Button>
 
+                                <Button
+                                    variant="outlined"
+                                    onClick={handleCancelProfile}
+                                    disabled={saving}
+                                >
+                                    Cancel
+                                </Button>
+                            </Box>
                         </form>
                     </Box>
                 );
 
-
-            // ACCOUNT SETTINGS
             case "account":
                 return (
                     <Box>
@@ -206,53 +391,136 @@ const Settings = () => {
                         </Typography>
 
                         <Typography className="settings-description">
-                            Manage your account information.
+                            Manage your account information and password.
                         </Typography>
 
                         <Divider sx={{ my: 3 }} />
 
                         <Box className="settings-form-grid">
-
                             <TextField
                                 label="Username"
-                                defaultValue={profile.name}
+                                value={profile.name}
                                 fullWidth
+                                disabled
                             />
 
                             <TextField
                                 label="Email"
-                                defaultValue={profile.email}
+                                value={profile.email}
                                 fullWidth
+                                disabled
                             />
-
-                            <TextField
-                                label="Current Password"
-                                type="password"
-                                fullWidth
-                            />
-
-                            <TextField
-                                label="New Password"
-                                type="password"
-                                fullWidth
-                            />
-
                         </Box>
 
-                        <Button
-                            variant="contained"
-                            startIcon={<Save />}
-                            className="settings-save-button"
-                            onClick={() => setSnackbar(true)}
-                        >
-                            Update Account
-                        </Button>
+                        <Divider sx={{ my: 3 }} />
 
+                        <Typography variant="h6" sx={{ mb: 2 }}>
+                            Change Password
+                        </Typography>
+
+                        {profile.authProvider === "GOOGLE" ? (
+                            <Alert severity="info">
+                                This account uses Google authentication.
+                                Manage its password through your Google account.
+                            </Alert>
+                        ) : (
+                            <form onSubmit={handleChangePassword}>
+                                <Box className="settings-form-grid">
+
+                                    <TextField
+                                        label="Current Password"
+                                        type={showCurrentPassword ? "text" : "password"}
+                                        value={currentPassword}
+                                        onChange={(e) => setCurrentPassword(e.target.value)}
+                                        fullWidth
+                                        required
+                                        slotProps={{
+                                            input: {
+                                                endAdornment: (
+                                                    <InputAdornment position="end">
+                                                        <IconButton
+                                                            aria-label={showCurrentPassword ? "Hide current password" : "Show current password"}
+                                                            onClick={() => setShowCurrentPassword((prev) => !prev)}
+                                                            onMouseDown={(e) => e.preventDefault()}
+                                                            edge="end"
+                                                        >
+                                                            {showCurrentPassword ? <VisibilityOff /> : <Visibility />}
+                                                        </IconButton>
+                                                    </InputAdornment>
+                                                )
+                                            }
+                                        }}
+                                    />
+
+                                    <TextField
+                                        label="New Password"
+                                        type={showNewPassword ? "text" : "password"}
+                                        value={newPassword}
+                                        onChange={(e) => setNewPassword(e.target.value)}
+                                        fullWidth
+                                        required
+                                        slotProps={{
+                                            htmlInput: { minLength: 8 },
+                                            input: {
+                                                endAdornment: (
+                                                    <InputAdornment position="end">
+                                                        <IconButton
+                                                            aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                                                            onClick={() => setShowNewPassword((prev) => !prev)}
+                                                            onMouseDown={(e) => e.preventDefault()}
+                                                            edge="end"
+                                                        >
+                                                            {showNewPassword ? <VisibilityOff /> : <Visibility />}
+                                                        </IconButton>
+                                                    </InputAdornment>
+                                                )
+                                            }
+                                        }}
+                                    />
+
+                                    <TextField
+                                        label="Confirm New Password"
+                                        type={showConfirmPassword ? "text" : "password"}
+                                        value={confirmPassword}
+                                        onChange={(e) => setConfirmPassword(e.target.value)}
+                                        fullWidth
+                                        required
+                                        slotProps={{
+                                            input: {
+                                                endAdornment: (
+                                                    <InputAdornment position="end">
+                                                        <IconButton
+                                                            aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                                                            onClick={() => setShowConfirmPassword((prev) => !prev)}
+                                                            onMouseDown={(e) => e.preventDefault()}
+                                                            edge="end"
+                                                        >
+                                                            {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
+                                                        </IconButton>
+                                                    </InputAdornment>
+                                                )
+                                            }
+                                        }}
+                                    />
+
+                                </Box>
+
+                                <Button
+                                    type="submit"
+                                    variant="contained"
+                                    startIcon={<Save />}
+                                    className="settings-save-button"
+                                    disabled={changingPassword}
+                                >
+                                    {changingPassword
+                                        ? "Updating..."
+                                        : "Update Password"}
+                                </Button>
+                            </form>
+                        )}
                     </Box>
                 );
 
-
-            // APPEARANCE SETTINGS
             case "appearance":
                 return (
                     <Box>
@@ -267,7 +535,6 @@ const Settings = () => {
                         <Divider sx={{ my: 3 }} />
 
                         <Box className="settings-option">
-
                             <Box>
                                 <Typography fontWeight={600}>
                                     Dark Mode
@@ -282,7 +549,6 @@ const Settings = () => {
                                 checked={mode === "dark"}
                                 onChange={toggleTheme}
                             />
-
                         </Box>
 
                         <Chip
@@ -291,11 +557,12 @@ const Settings = () => {
                             sx={{ mt: 3 }}
                         />
 
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+                            Your appearance preference is saved on this device.
+                        </Typography>
                     </Box>
                 );
 
-
-            // NOTIFICATION SETTINGS
             case "notifications":
                 return (
                     <Box>
@@ -304,7 +571,7 @@ const Settings = () => {
                         </Typography>
 
                         <Typography className="settings-description">
-                            Choose which notifications you want to receive.
+                            Notification preferences (currently session-only).
                         </Typography>
 
                         <Divider sx={{ my: 3 }} />
@@ -331,9 +598,7 @@ const Settings = () => {
                                 description: "Get notified about newly added books."
                             }
                         ].map((item) => (
-
                             <Box className="settings-option" key={item.id}>
-
                                 <Box>
                                     <Typography fontWeight={600}>
                                         {item.title}
@@ -347,22 +612,17 @@ const Settings = () => {
                                 <Switch
                                     checked={notifications[item.id]}
                                     onChange={(e) =>
-                                        setNotifications({
-                                            ...notifications,
+                                        setNotifications((previous) => ({
+                                            ...previous,
                                             [item.id]: e.target.checked
-                                        })
+                                        }))
                                     }
                                 />
-
                             </Box>
-
                         ))}
-
                     </Box>
                 );
 
-
-            // SECURITY SETTINGS
             case "security":
                 return (
                     <Box>
@@ -371,37 +631,33 @@ const Settings = () => {
                         </Typography>
 
                         <Typography className="settings-description">
-                            Keep your LibraryHub account secure.
+                            Review your account security information.
                         </Typography>
 
                         <Divider sx={{ my: 3 }} />
 
-                        <Box className="settings-option">
+                        <Alert severity="info" sx={{ mb: 3 }}>
+                            Two-factor authentication is not currently available.
+                        </Alert>
 
+                        <Box className="settings-option">
                             <Box>
                                 <Typography fontWeight={600}>
-                                    Two-Factor Authentication
+                                    Authentication Provider
                                 </Typography>
 
                                 <Typography variant="body2" color="text.secondary">
-                                    Add an extra layer of account security.
+                                    Your account sign-in method.
                                 </Typography>
                             </Box>
 
-                            <Switch
-                                checked={security.twoFactor}
-                                onChange={(e) =>
-                                    setSecurity({
-                                        ...security,
-                                        twoFactor: e.target.checked
-                                    })
-                                }
+                            <Chip
+                                label={profile.authProvider}
+                                color="primary"
                             />
-
                         </Box>
 
                         <Box className="settings-option">
-
                             <Box>
                                 <Typography fontWeight={600}>
                                     Account Status
@@ -413,14 +669,10 @@ const Settings = () => {
                             </Box>
 
                             <Chip label="Active" color="success" />
-
                         </Box>
-
                     </Box>
                 );
 
-
-            // LANGUAGE SETTINGS
             case "preferences":
                 return (
                     <Box>
@@ -429,7 +681,7 @@ const Settings = () => {
                         </Typography>
 
                         <Typography className="settings-description">
-                            Customize your application preferences.
+                            Select your preferred application language.
                         </Typography>
 
                         <Divider sx={{ my: 3 }} />
@@ -440,7 +692,6 @@ const Settings = () => {
                             value={preferences.language}
                             onChange={(e) =>
                                 setPreferences({
-                                    ...preferences,
                                     language: e.target.value
                                 })
                             }
@@ -451,11 +702,12 @@ const Settings = () => {
                             <MenuItem value="Hindi">Hindi</MenuItem>
                         </TextField>
 
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+                            Language selection is currently session-only.
+                        </Typography>
                     </Box>
                 );
 
-
-            // SUPPORT SETTINGS
             case "support":
                 return (
                     <Box>
@@ -470,7 +722,6 @@ const Settings = () => {
                         <Divider sx={{ my: 3 }} />
 
                         <Paper className="support-card">
-
                             <Help sx={{ fontSize: 45, color: "primary.main" }} />
 
                             <Typography variant="h6" sx={{ mt: 2 }}>
@@ -489,27 +740,19 @@ const Settings = () => {
                             <Typography>
                                 Version: 1.0.0
                             </Typography>
-
                         </Paper>
-
                     </Box>
                 );
-
 
             default:
                 return null;
         }
     };
 
-
     return (
-
         <Box className="settings-page">
 
-            {/* PAGE HEADER */}
-
             <Box className="settings-header">
-
                 <Box>
                     <Typography variant="h4" fontWeight={700}>
                         Settings
@@ -527,82 +770,67 @@ const Settings = () => {
                         height: 48
                     }}
                 >
-                    {profile.name.charAt(0).toUpperCase()}
+                    {profile.name.charAt(0).toUpperCase() || "U"}
                 </Avatar>
-
             </Box>
-
-
-            {/* SETTINGS LAYOUT */}
 
             <Box className="settings-layout">
 
-                {/* SETTINGS SIDEBAR */}
-
                 <Paper className="settings-navigation">
-
                     {settingsMenu.map((group) => (
-
                         <Box key={group.title}>
-
                             <Typography className="settings-menu-title">
                                 {group.title}
                             </Typography>
 
                             {group.items.map((item) => (
-
                                 <Box
                                     key={item.id}
                                     className={`settings-menu-item ${activeTab === item.id ? "active" : ""}`}
                                     onClick={() => setActiveTab(item.id)}
                                 >
-
                                     {item.icon}
 
                                     <Typography>
                                         {item.label}
                                     </Typography>
-
                                 </Box>
-
                             ))}
-
                         </Box>
-
                     ))}
-
                 </Paper>
 
-
-                {/* SETTINGS CONTENT */}
-
                 <Paper className="settings-content">
-
                     {renderContent()}
-
                 </Paper>
 
             </Box>
 
-
-            {/* SUCCESS MESSAGE */}
-
             <Snackbar
-                open={snackbar}
-                autoHideDuration={3000}
-                onClose={() => setSnackbar(false)}
+                open={message.open}
+                autoHideDuration={3500}
+                onClose={() =>
+                    setMessage((previous) => ({
+                        ...previous,
+                        open: false
+                    }))
+                }
             >
                 <Alert
-                    severity="success"
-                    onClose={() => setSnackbar(false)}
+                    severity={message.severity}
+                    onClose={() =>
+                        setMessage((previous) => ({
+                            ...previous,
+                            open: false
+                        }))
+                    }
                     variant="filled"
                 >
-                    Settings updated successfully!
+                    {message.text}
                 </Alert>
             </Snackbar>
 
         </Box>
-
     );
 };
 

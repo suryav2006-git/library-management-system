@@ -253,7 +253,7 @@ const MyFine = () => {
             {/* SUMMARY CARDS */}
             <Grid container spacing={2}>
                 {statistics.map((item, index) => (
-                    <Grid item xs={12} sm={6} md={3} key={index}>
+                    <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
                         <Paper className="myfine-stat-card">
                             <Box
                                 className="myfine-stat-icon"
@@ -312,12 +312,14 @@ const MyFine = () => {
                         onChange={(e) => setSearch(e.target.value)}
                         size="small"
                         className="myfine-search"
-                        InputProps={{
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <Search />
-                                </InputAdornment>
-                            )
+                        slotProps={{
+                            input: {
+                                startAdornment: (
+                                    <InputAdornment position="start">
+                                        <Search />
+                                    </InputAdornment>
+                                ),
+                            },
                         }}
                     />
 

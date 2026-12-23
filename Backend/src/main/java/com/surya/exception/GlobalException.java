@@ -60,4 +60,12 @@ public class GlobalException {
                 .body(new ApiResponse(e.getMessage(), false));
     }
 
+    @ExceptionHandler(PasswordChangeException.class)
+    public ResponseEntity<ApiResponse> handlePasswordChangeException(
+            PasswordChangeException e) {
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiResponse(e.getMessage(), false));
+    }
+
 }

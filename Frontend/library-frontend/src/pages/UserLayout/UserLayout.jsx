@@ -1,17 +1,22 @@
 
-import { useState } from "react";
 import { Box, Toolbar } from "@mui/material";
 import { Outlet } from "react-router";
 import UserSidebar from "./UserSidebar";
 import Navbar from "./Navbar";
+import { useRef, useState } from "react";
 
 const drawerWidth = 280;
 
 const UserLayout = () => {
     const [sidebarOpen, setSidebarOpen] = useState(true);
+    const menuButtonRef = useRef(null);
 
     const handleDrawerToggle = () => {
-        setSidebarOpen((previous) => !previous);
+        if (sidebarOpen) {
+            handleDrawerClose();
+        } else {
+            setSidebarOpen(true);
+        }
     };
 
     const handleDrawerClose = () => {
@@ -28,12 +33,16 @@ const UserLayout = () => {
             }}
         >
 
-            <Navbar handleDrawerToggle={handleDrawerToggle} />
+            <Navbar
+                handleDrawerToggle={handleDrawerToggle}
+                menuButtonRef={menuButtonRef}
+            />
 
             <UserSidebar
                 sidebarOpen={sidebarOpen}
                 handleDrawerClose={handleDrawerClose}
                 drawerWidth={drawerWidth}
+                menuButtonRef={menuButtonRef}
             />
 
             <Box

@@ -27,7 +27,7 @@ const user = {
     profilePicture: "https://randomuser.me/api/portraits/men/75.jpg"
 };
 
-const Navbar = ({ handleDrawerToggle }) => {
+const Navbar = ({ handleDrawerToggle, menuButtonRef }) => {
     const location = useLocation();
 
     // Get current theme and toggle function
@@ -46,8 +46,10 @@ const Navbar = ({ handleDrawerToggle }) => {
         >
             <Toolbar>
                 <IconButton
-                    color='inherit'
-                    edge='start'
+                    ref={menuButtonRef}
+                    color="inherit"
+                    edge="start"
+                    aria-label="toggle navigation menu"
                     onClick={handleDrawerToggle}
                     sx={{ mr: 2 }}
                 >

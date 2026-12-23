@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
     Alert,
@@ -7,6 +7,7 @@ import {
     Box,
     Button,
     Chip,
+    CircularProgress,
     Divider,
     Grid,
     Paper,
@@ -27,94 +28,247 @@ import {
     Save
 } from "@mui/icons-material";
 
+import api from "../../config/api";
 import "./Profile.css";
 
 const Profile = () => {
     const theme = useTheme();
 
     const [isEditing, setIsEditing] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
 
     const [profile, setProfile] = useState({
-        name: "Surya",
-        email: "surya@example.com",
+        id: "",
+        name: "",
+        email: "",
         phone: "",
-        dob: "",
-        gender: "",
-        address: "",
-        memberId: "LIB2026001",
-        membershipDate: "January 2026"
+        role: ""
     });
 
-    const [snackbar, setSnackbar] = useState(false);
+    const [originalProfile, setOriginalProfile] = useState(null);
 
-    // Profile Information Update
-    const handleChange = (e) => {
-        setProfile({
-            ...profile,
-            [e.target.name]: e.target.value
+    const [loans, setLoans] = useState([]);
+    const [reservations, setReservations] = useState([]);
+    const [libraryLoading, setLibraryLoading] = useState(true);
+
+    const [snackbar, setSnackbar] = useState({
+        open: false,
+        message: "",
+        severity: "success"
+    });
+
+    // Load logged-in user's profile
+    useEffect(() => {
+        const fetchProfile = async () => {
+            try {
+                const response = await api.get("/api/users/profile");
+
+                const data = response.data;
+
+                const profileData = {
+                    id: data.id,
+                    name: data.fullName || "",
+                    email: data.email || "",
+                    phone: data.phone || "",
+                    role: data.role || ""
+                };
+
+                setProfile(profileData);
+                setOriginalProfile(profileData);
+            } catch (error) {
+                console.error("Failed to load profile:", error);
+
+                setSnackbar({
+                    open: true,
+                    message:
+                        error.response?.data?.message ||
+                        "Unable to load your profile. Please try again.",
+                    severity: "error"
+                });
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchProfile();
+    }, []);
+
+    // Fetch all pages of a paginated API
+    const fetchAllPages = async (url) => {
+        const pageSize = 100;
+
+        const firstResponse = await api.get(url, {
+            params: { page: 0, size: pageSize }
         });
+
+        const firstPage = firstResponse.data;
+        let allRecords = firstPage.content || [];
+
+        const totalPages = firstPage.totalPages || 1;
+
+        for (let page = 1; page < totalPages; page++) {
+            const response = await api.get(url, {
+                params: { page, size: pageSize }
+            });
+
+            allRecords = allRecords.concat(response.data.content || []);
+        }
+
+        return allRecords;
     };
 
-    // Save Profile
-    const handleSave = () => {
+    // Fetch borrowing and reservation history
+    useEffect(() => {
+        const fetchLibraryData = async () => {
+            try {
+                const [loanRecords, reservationRecords] = await Promise.all([
+                    fetchAllPages("/api/book-loans/my"),
+                    fetchAllPages("/api/reservations/my")
+                ]);
+
+                setLoans(loanRecords);
+                setReservations(reservationRecords);
+            } catch (error) {
+                console.error("Failed to load library activity:", error);
+            } finally {
+                setLibraryLoading(false);
+            }
+        };
+
+        fetchLibraryData();
+    }, []);
+
+    // Handle input changes
+    const handleChange = (event) => {
+        const { name, value } = event.target;
+
+        setProfile((previous) => ({
+            ...previous,
+            [name]: value
+        }));
+    };
+
+    // Cancel editing and restore original values
+    const handleCancel = () => {
+        if (originalProfile) {
+            setProfile(originalProfile);
+        }
+
         setIsEditing(false);
-        setSnackbar(true);
     };
 
-    // Statistics
-    const statistics = [
-        {
-            title: "Books Borrowed",
-            value: "25",
-            icon: <MenuBook />,
-            color: "#6366f1"
-        },
-        {
-            title: "Books Read",
-            value: "20",
-            icon: <LocalLibrary />,
-            color: "#10b981"
-        },
-        {
-            title: "Active Loans",
-            value: "3",
-            icon: <History />,
-            color: "#f59e0b"
-        },
-        {
-            title: "Reservations",
-            value: "2",
-            icon: <Bookmark />,
-            color: "#a855f7"
+    // Save profile changes to backend
+    const handleSave = async () => {
+        if (!profile.name.trim()) {
+            setSnackbar({
+                open: true,
+                message: "Full name is required.",
+                severity: "error"
+            });
+            return;
         }
-    ];
 
-    const recentActivity = [
-        {
-            title: "The Great Gatsby",
-            author: "F. Scott Fitzgerald",
-            status: "Currently Reading",
-            color: "success"
-        },
-        {
-            title: "Atomic Habits",
-            author: "James Clear",
-            status: "Returned",
-            color: "default"
-        },
-        {
-            title: "Rich Dad Poor Dad",
-            author: "Robert Kiyosaki",
-            status: "Returned",
-            color: "default"
+        try {
+            setSaving(true);
+
+            const response = await api.put("/api/users/profile", {
+                fullName: profile.name.trim(),
+                phone: profile.phone.trim()
+            });
+
+            const data = response.data;
+
+            const updatedProfile = {
+                id: data.id,
+                name: data.fullName || "",
+                email: data.email || "",
+                phone: data.phone || "",
+                role: data.role || ""
+            };
+
+            setProfile(updatedProfile);
+            setOriginalProfile(updatedProfile);
+            setIsEditing(false);
+
+            setSnackbar({
+                open: true,
+                message: "Profile updated successfully!",
+                severity: "success"
+            });
+        } catch (error) {
+            console.error("Failed to update profile:", error);
+
+            setSnackbar({
+                open: true,
+                message:
+                    error.response?.data?.message ||
+                    "Unable to update your profile. Please try again.",
+                severity: "error"
+            });
+        } finally {
+            setSaving(false);
         }
-    ];
+    };
 
     const cardStyle = {
         bgcolor: "background.paper",
         color: "text.primary",
         borderColor: "divider"
     };
+
+    const returnedLoans = loans.filter(
+        (loan) => loan.status === "RETURNED"
+    );
+
+    const activeLoans = loans.filter(
+        (loan) => loan.status === "CHECKED_OUT"
+    );
+
+    const statistics = [
+        {
+            title: "Books Borrowed",
+            value: libraryLoading ? "..." : loans.length,
+            icon: <MenuBook />,
+            color: "#6366f1"
+        },
+        {
+            title: "Returned Books",
+            value: libraryLoading ? "..." : returnedLoans.length,
+            icon: <LocalLibrary />,
+            color: "#10b981"
+        },
+        {
+            title: "Active Loans",
+            value: libraryLoading ? "..." : activeLoans.length,
+            icon: <History />,
+            color: "#f59e0b"
+        },
+        {
+            title: "Reservations",
+            value: libraryLoading ? "..." : reservations.length,
+            icon: <Bookmark />,
+            color: "#a855f7"
+        }
+    ];
+
+    if (loading) {
+        return (
+            <Box
+                className="profile-page"
+                sx={{
+                    bgcolor: "background.default",
+                    color: "text.primary",
+                    display: "flex",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    minHeight: "60vh"
+                }}
+            >
+                <CircularProgress />
+            </Box>
+        );
+    }
 
     return (
         <Box
@@ -137,7 +291,9 @@ const Profile = () => {
             >
                 <Box className="profile-banner-content">
                     <Avatar className="profile-avatar">
-                        {profile.name.charAt(0).toUpperCase()}
+                        {profile.name
+                            ? profile.name.charAt(0).toUpperCase()
+                            : "U"}
                     </Avatar>
 
                     <Box className="profile-user-details">
@@ -171,8 +327,9 @@ const Profile = () => {
                 <Button
                     variant="contained"
                     startIcon={<Edit />}
-                    onClick={() => setIsEditing(!isEditing)}
+                    onClick={isEditing ? handleCancel : () => setIsEditing(true)}
                     className="profile-edit-button"
+                    disabled={saving}
                 >
                     {isEditing ? "Cancel" : "Edit Profile"}
                 </Button>
@@ -190,7 +347,7 @@ const Profile = () => {
 
             <Grid container spacing={2}>
                 {statistics.map((item, index) => (
-                    <Grid item xs={12} sm={6} md={3} key={index}>
+                    <Grid xs={12} sm={6} md={3} key={index}>
                         <Paper
                             className="profile-stat-card"
                             sx={cardStyle}
@@ -262,7 +419,8 @@ const Profile = () => {
                             name="name"
                             value={profile.name}
                             onChange={handleChange}
-                            disabled={!isEditing}
+                            disabled={!isEditing || saving}
+                            required
                             fullWidth
                         />
 
@@ -270,8 +428,7 @@ const Profile = () => {
                             label="Email Address"
                             name="email"
                             value={profile.email}
-                            onChange={handleChange}
-                            disabled={!isEditing}
+                            disabled
                             fullWidth
                         />
 
@@ -280,40 +437,7 @@ const Profile = () => {
                             name="phone"
                             value={profile.phone}
                             onChange={handleChange}
-                            disabled={!isEditing}
-                            fullWidth
-                        />
-
-                        <TextField
-                            label="Date of Birth"
-                            name="dob"
-                            type="date"
-                            value={profile.dob}
-                            onChange={handleChange}
-                            disabled={!isEditing}
-                            fullWidth
-                            slotProps={{
-                                inputLabel: {
-                                    shrink: true
-                                }
-                            }}
-                        />
-
-                        <TextField
-                            label="Gender"
-                            name="gender"
-                            value={profile.gender}
-                            onChange={handleChange}
-                            disabled={!isEditing}
-                            fullWidth
-                        />
-
-                        <TextField
-                            label="Address"
-                            name="address"
-                            value={profile.address}
-                            onChange={handleChange}
-                            disabled={!isEditing}
+                            disabled={!isEditing || saving}
                             fullWidth
                         />
                     </Box>
@@ -321,11 +445,18 @@ const Profile = () => {
                     {isEditing && (
                         <Button
                             variant="contained"
-                            startIcon={<Save />}
+                            startIcon={
+                                saving ? (
+                                    <CircularProgress size={18} color="inherit" />
+                                ) : (
+                                    <Save />
+                                )
+                            }
                             onClick={handleSave}
+                            disabled={saving}
                             className="profile-save-button"
                         >
-                            Save Changes
+                            {saving ? "Saving..." : "Save Changes"}
                         </Button>
                     )}
                 </Paper>
@@ -370,7 +501,7 @@ const Profile = () => {
                             </Typography>
 
                             <Typography fontWeight={600}>
-                                {profile.memberId}
+                                {profile.id ? `LIB${profile.id}` : "—"}
                             </Typography>
                         </Box>
 
@@ -383,7 +514,7 @@ const Profile = () => {
                             </Typography>
 
                             <Typography fontWeight={600}>
-                                {profile.membershipDate}
+                                Not available
                             </Typography>
                         </Box>
 
@@ -392,14 +523,12 @@ const Profile = () => {
                             sx={{ borderColor: "divider" }}
                         >
                             <Typography color="text.secondary">
-                                Account Status
+                                Account Role
                             </Typography>
 
-                            <Chip
-                                label="Active"
-                                color="success"
-                                size="small"
-                            />
+                            <Typography fontWeight={600}>
+                                {profile.role || "—"}
+                            </Typography>
                         </Box>
 
                         <Box
@@ -411,7 +540,9 @@ const Profile = () => {
                             </Typography>
 
                             <Typography fontWeight={600}>
-                                Standard Member
+                                {profile.role === "ROLE_ADMIN"
+                                    ? "Administrator"
+                                    : "Library Member"}
                             </Typography>
                         </Box>
                     </Box>
@@ -448,58 +579,104 @@ const Profile = () => {
 
                 <Divider sx={{ my: 2 }} />
 
-                {recentActivity.map((book, index) => (
-                    <Box
-                        className="profile-activity-item"
-                        key={index}
-                        sx={{ borderColor: "divider" }}
-                    >
-                        <Avatar
-                            sx={{
-                                bgcolor: theme.palette.mode === "light"
-                                    ? "#eef2ff"
-                                    : "rgba(99, 102, 241, 0.18)",
-                                color: "#6366f1"
-                            }}
-                        >
-                            <MenuBook />
-                        </Avatar>
-
-                        <Box className="profile-activity-details">
-                            <Typography fontWeight={600}>
-                                {book.title}
-                            </Typography>
-
-                            <Typography
-                                variant="body2"
-                                color="text.secondary"
-                            >
-                                {book.author}
-                            </Typography>
-                        </Box>
-
-                        <Chip
-                            label={book.status}
-                            color={book.color}
-                            size="small"
-                        />
+                {libraryLoading ? (
+                    <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
+                        <CircularProgress size={28} />
                     </Box>
-                ))}
+                ) : loans.length === 0 ? (
+                    <Typography
+                        color="text.secondary"
+                        sx={{ py: 2, textAlign: "center" }}
+                    >
+                        You haven't borrowed any books yet.
+                    </Typography>
+                ) : (
+                    [...loans]
+                        .sort(
+                            (a, b) =>
+                                new Date(b.checkoutDate || 0) -
+                                new Date(a.checkoutDate || 0)
+                        )
+                        .slice(0, 5)
+                        .map((loan) => (
+                            <Box
+                                className="profile-activity-item"
+                                key={loan.id ?? loan.Id}
+                                sx={{ borderColor: "divider" }}
+                            >
+                                <Avatar
+                                    sx={{
+                                        bgcolor: theme.palette.mode === "light"
+                                            ? "#eef2ff"
+                                            : "rgba(99, 102, 241, 0.18)",
+                                        color: "#6366f1"
+                                    }}
+                                >
+                                    <MenuBook />
+                                </Avatar>
+
+                                <Box className="profile-activity-details">
+                                    <Typography fontWeight={600}>
+                                        {loan.bookTitle || "Unknown Book"}
+                                    </Typography>
+
+                                    <Typography
+                                        variant="body2"
+                                        color="text.secondary"
+                                    >
+                                        {loan.bookAuthor || "Unknown Author"}
+                                    </Typography>
+                                </Box>
+
+                                <Chip
+                                    label={
+                                        loan.status === "RETURNED"
+                                            ? "Returned"
+                                            : loan.isOverDue
+                                                ? "Overdue"
+                                                : loan.status === "CHECKED_OUT"
+                                                    ? "Checked Out"
+                                                    : loan.status || "Unknown"
+                                    }
+                                    color={
+                                        loan.status === "RETURNED"
+                                            ? "info"
+                                            : loan.isOverDue
+                                                ? "error"
+                                                : loan.status === "CHECKED_OUT"
+                                                    ? "success"
+                                                    : "default"
+                                    }
+                                    size="small"
+                                />
+                            </Box>
+                        ))
+                )}
             </Paper>
 
-            {/* SUCCESS MESSAGE */}
+            {/* NOTIFICATION */}
 
             <Snackbar
-                open={snackbar}
+                open={snackbar.open}
                 autoHideDuration={3000}
-                onClose={() => setSnackbar(false)}
+                onClose={() =>
+                    setSnackbar((previous) => ({
+                        ...previous,
+                        open: false
+                    }))
+                }
             >
                 <Alert
-                    severity="success"
+                    severity={snackbar.severity}
                     variant="filled"
-                    onClose={() => setSnackbar(false)}
+                    onClose={() =>
+                        setSnackbar((previous) => ({
+                            ...previous,
+                            open: false
+                        }))
+                    }
                 >
-                    Profile updated successfully!
+                    {snackbar.message}
                 </Alert>
             </Snackbar>
         </Box>

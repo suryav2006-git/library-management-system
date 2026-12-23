@@ -190,7 +190,7 @@ const MyReservation = () => {
             {/* Statistics */}
             <Grid container spacing={2} sx={{ mb: 4 }}>
                 {stats.map((stat) => (
-                    <Grid item xs={12} sm={6} md={4} key={stat.title}>
+                    <Grid size={{ xs: 12, sm: 6, md: 4 }} key={stat.title}>
                         <Paper
                             elevation={0}
                             sx={{
@@ -203,10 +203,12 @@ const MyReservation = () => {
                             }}
                         >
                             <Box
-                                display="flex"
-                                alignItems="center"
-                                justifyContent="space-between"
-                                gap={2}
+                                sx={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    gap: 2,
+                                }}
                             >
                                 <Box>
                                     <Typography

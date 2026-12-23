@@ -48,7 +48,6 @@ const Subscription = () => {
                 // Fetch actual subscription plans
                 const plansResponse = await api.get("/api/subscription-plans");
 
-                console.log("Subscription Plans API Response:", plansResponse.data);
 
                 const activePlans = Array.isArray(plansResponse.data)
                     ? plansResponse.data

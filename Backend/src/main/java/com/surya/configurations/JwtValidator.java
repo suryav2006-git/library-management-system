@@ -50,11 +50,23 @@ public class JwtValidator extends OncePerRequestFilter {
                         .parseSignedClaims(jwt)
                         .getPayload();
 
-                String email = String.valueOf(claims.get("email"));
-                String authorities = String.valueOf(claims.get("authorities"));
+                String email = claims.get("email", String.class);
+                String authorities = claims.get("authorities", String.class);
+
+                if (email == null || email.isBlank()) {
+                    throw new BadCredentialsException("Missing email claim");
+                }
+
+                if (authorities == null || authorities.isBlank()) {
+                    throw new BadCredentialsException("Missing authorities claim");
+                }
 
                 List<GrantedAuthority> authoritiesList =
                         AuthorityUtils.commaSeparatedStringToAuthorityList(authorities);
+
+                if (authoritiesList.isEmpty()) {
+                    throw new BadCredentialsException("Invalid authorities claim");
+                }
 
                 Authentication auth = new UsernamePasswordAuthenticationToken(
                         email, null, authoritiesList);
@@ -62,6 +74,7 @@ public class JwtValidator extends OncePerRequestFilter {
                 SecurityContextHolder.getContext().setAuthentication(auth);
 
             } catch (Exception e) {
+                SecurityContextHolder.clearContext();
                 throw new BadCredentialsException("Invalid JWT token");
             }
         }
