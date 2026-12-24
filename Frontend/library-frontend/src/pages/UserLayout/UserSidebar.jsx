@@ -5,7 +5,8 @@ import SidebarDrawer from "./SidebarDrawer";
 const UserSidebar = ({
     sidebarOpen,
     handleDrawerClose,
-    drawerWidth
+    drawerWidth,
+    menuButtonRef
 }) => {
     return (
         <Box component="nav">
@@ -17,6 +18,13 @@ const UserSidebar = ({
                 onClose={handleDrawerClose}
                 ModalProps={{
                     keepMounted: true,
+                }}
+                slotProps={{
+                    transition: {
+                        onExited: () => {
+                            menuButtonRef.current?.focus();
+                        },
+                    },
                 }}
                 sx={{
                     "& .MuiDrawer-paper": {

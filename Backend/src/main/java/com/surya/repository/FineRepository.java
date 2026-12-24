@@ -1,12 +1,16 @@
 package com.surya.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 
 import com.surya.domain.FineStatus;
 import com.surya.domain.FineType;
@@ -30,4 +34,15 @@ public interface FineRepository extends JpaRepository<Fine, Long> {
         List<Fine> findByUserId(Long userId);
 
         List<Fine> findByUserIdAndType(Long userId, FineType type);
+
+        Optional<Fine> findByBookLoanIdAndType(
+                Long bookLoanId,
+                FineType type
+        );
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("SELECT f FROM Fine f WHERE f.id = :fineId")
+        Optional<Fine> findByIdForUpdate(
+                @Param("fineId") Long fineId
+        );
 }

@@ -35,4 +35,6 @@ public class UserDTO {
 
     private LocalDateTime lastLogin;
 
+    private LocalDateTime createdAt;
+
 }

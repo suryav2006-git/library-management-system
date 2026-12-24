@@ -1,17 +1,53 @@
 
-import { useState } from "react";
 import { Box, Toolbar } from "@mui/material";
 import { Outlet } from "react-router";
 import UserSidebar from "./UserSidebar";
 import Navbar from "./Navbar";
+import { useEffect, useRef, useState } from "react";
+import api from "../../config/api";
+import i18n from "../../i18n";
 
 const drawerWidth = 280;
 
 const UserLayout = () => {
     const [sidebarOpen, setSidebarOpen] = useState(true);
+    const menuButtonRef = useRef(null);
+
+    useEffect(() => {
+        const loadUserLanguage = async () => {
+            const token = sessionStorage.getItem("jwt");
+
+            if (!token) return;
+
+            try {
+                const { data } = await api.get("/api/users/preferences");
+
+                const languageMap = {
+                    English: "en",
+                    Tamil: "ta",
+                    Hindi: "hi",
+                };
+
+                await i18n.changeLanguage(
+                    languageMap[data.language] || "en"
+                );
+            } catch (error) {
+                console.error(
+                    "Failed to load saved language:",
+                    error.response?.data || error.message
+                );
+            }
+        };
+
+        loadUserLanguage();
+    }, []);
 
     const handleDrawerToggle = () => {
-        setSidebarOpen((previous) => !previous);
+        if (sidebarOpen) {
+            handleDrawerClose();
+        } else {
+            setSidebarOpen(true);
+        }
     };
 
     const handleDrawerClose = () => {
@@ -27,13 +63,16 @@ const UserLayout = () => {
                 color: "text.primary",
             }}
         >
-
-            <Navbar handleDrawerToggle={handleDrawerToggle} />
+            <Navbar
+                handleDrawerToggle={handleDrawerToggle}
+                menuButtonRef={menuButtonRef}
+            />
 
             <UserSidebar
                 sidebarOpen={sidebarOpen}
                 handleDrawerClose={handleDrawerClose}
                 drawerWidth={drawerWidth}
+                menuButtonRef={menuButtonRef}
             />
 
             <Box
@@ -53,7 +92,6 @@ const UserLayout = () => {
                     <Outlet />
                 </Box>
             </Box>
-
         </Box>
     );
 };

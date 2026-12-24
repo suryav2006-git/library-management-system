@@ -29,6 +29,7 @@ import com.surya.repository.FineRepository;
 import com.surya.services.FineService;
 import com.surya.services.PaymentService;
 import com.surya.services.UserService;
+import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 
@@ -92,15 +93,42 @@ public class FineServiceImpl implements FineService {
     }
 
     @Override
+    @Transactional
     public void markFineAsPaid(Long fineId, Long amount, String transactionId) throws Exception {
 
-        Fine fine = fineRepository.findById(fineId)
+        Fine fine = fineRepository.findByIdForUpdate(fineId)
                 .orElseThrow(
                         () -> new Exception("Fine Not Found With ID : " + fineId));
+
+        if (transactionId == null || transactionId.isBlank()) {
+            throw new IllegalArgumentException("Transaction ID Cannot Be Empty");
+        }
+
+        if (fine.getStatus() == FineStatus.PAID) {
+
+            if (transactionId.equals(fine.getTransactionId())) {
+                return;
+            }
+
+            throw new Exception("Fine Already Paid With Another Transaction");
+        }
+
+        if (fine.getStatus() == FineStatus.WAIVED) {
+            throw new Exception("Fine Has Been Waived");
+        }
+
+        if (fine.getStatus() != FineStatus.PENDING) {
+            throw new Exception("Fine Is Not Eligible For Payment");
+        }
+
+        if (amount == null || !amount.equals(fine.getAmount())) {
+            throw new IllegalArgumentException("Payment Amount Does Not Match Fine Amount");
+        }
 
         fine.applyPayment(amount);
         fine.setTransactionId(transactionId);
         fine.setStatus(FineStatus.PAID);
+        fine.setPaidAt(LocalDateTime.now());
         fine.setUpdatedAt(LocalDateTime.now());
 
         fineRepository.save(fine);

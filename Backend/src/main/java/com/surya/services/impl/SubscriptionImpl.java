@@ -23,6 +23,12 @@ import com.surya.services.PaymentService;
 import com.surya.services.SubscriptionService;
 import com.surya.services.UserService;
 
+import com.surya.domain.PaymentStatus;
+import com.surya.domain.PaymentType;
+import com.surya.modal.Payment;
+import com.surya.repository.PaymentRepository;
+import org.springframework.transaction.annotation.Transactional;
+
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -34,6 +40,7 @@ public class SubscriptionImpl implements SubscriptionService {
     private final UserService userService;
     private final SubscriptionPlanRepository subscriptionPlanRepository;
     private final PaymentService paymentService;
+    private final PaymentRepository paymentRepository;
 
     @Override
     public PaymentInitiateResponse subscribe(SubscriptionDTO subscriptionDTO) throws Exception {
@@ -76,17 +83,47 @@ public class SubscriptionImpl implements SubscriptionService {
     }
 
     @Override
-    public SubscriptionDTO cancelSubscription(Long subscriptionId, String reason) throws SubscriptionException {
+    public SubscriptionDTO cancelSubscription(
+            Long subscriptionId,
+            String reason
+    ) throws SubscriptionException {
+
+        User currentUser;
+
+        try {
+            currentUser = userService.getCurrentUser();
+        } catch (Exception e) {
+            throw new SubscriptionException("Unable to identify authenticated user");
+        }
 
         Subscription subscription = subscriptionRepository
                 .findById(subscriptionId)
                 .orElseThrow(
                         () -> new SubscriptionException(
-                                "Subscription Not Found With Id : " + subscriptionId));
+                                "Subscription Not Found With Id : " + subscriptionId
+                        )
+                );
+
+        // Verify subscription ownership
+        if (!subscription.getUser().getId().equals(currentUser.getId())) {
+            throw new SubscriptionException(
+                    "You Are Not Authorized To Cancel This Subscription!"
+            );
+        }
+
+        if (!Boolean.TRUE.equals(subscription.getIsActive())) {
+            throw new SubscriptionException(
+                    "Subscription Is Already Inactive!"
+            );
+        }
 
         subscription.setIsActive(false);
         subscription.setCancelledAt(LocalDateTime.now());
-        subscription.setCancellationReason(reason != null ? reason : "Cancelled By User");
+        subscription.setCancellationReason(
+                reason != null && !reason.isBlank()
+                        ? reason
+                        : "Cancelled By User"
+        );
 
         subscription = subscriptionRepository.save(subscription);
 
@@ -94,15 +131,77 @@ public class SubscriptionImpl implements SubscriptionService {
     }
 
     @Override
-    public SubscriptionDTO activateSubscription(Long subscriptionId, Long paymentId) throws SubscriptionException {
+    @Transactional
+    public SubscriptionDTO activateSubscription(
+            Long subscriptionId,
+            Long paymentId
+    ) throws SubscriptionException {
 
-        Subscription subscription = subscriptionRepository.findById(subscriptionId)
+        Subscription subscription = subscriptionRepository.findByIdForUpdate(subscriptionId)
+            .orElseThrow(
+                    () -> new SubscriptionException(
+                            "Subscription Not Found!"
+                    )
+            );
+
+        Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(
-                        () -> new SubscriptionException("Subscriber Not Found By Id!"));
+                        () -> new SubscriptionException(
+                                "Payment Not Found!"
+                        )
+                );
 
-        // Verify Payment (todo)
+        // Payment must be successfully verified
+        if (payment.getStatus() != PaymentStatus.SUCCESS) {
+            throw new SubscriptionException(
+                    "Subscription Cannot Be Activated Without Successful Payment!"
+            );
+        }
+
+        // Only membership payments can activate subscriptions
+        if (payment.getPaymentType() != PaymentType.MEMBERSHIP) {
+            throw new SubscriptionException(
+                    "Invalid Payment Type For Subscription Activation!"
+            );
+        }
+
+        // Payment must reference this exact subscription
+        if (payment.getSubscription() == null ||
+                !payment.getSubscription().getId().equals(subscriptionId)) {
+            throw new SubscriptionException(
+                    "Payment Does Not Belong To This Subscription!"
+            );
+        }
+
+        // Payment and subscription must belong to the same user
+        if (payment.getUser() == null ||
+                !payment.getUser().getId().equals(subscription.getUser().getId())) {
+            throw new SubscriptionException(
+                    "Payment And Subscription User Mismatch!"
+            );
+        }
+
+        // Prevent repeated activation
+        if (Boolean.TRUE.equals(subscription.getIsActive())) {
+            return subscriptionMapper.toDTO(subscription);
+        }
+
+        // Cancelled subscriptions cannot be reactivated
+        if (subscription.getCancelledAt() != null) {
+            throw new SubscriptionException(
+                    "Cancelled Subscription Cannot Be Reactivated!"
+            );
+        }
+
+        // Expired subscriptions cannot be reactivated using an old payment
+        if (subscription.isExpired()) {
+            throw new SubscriptionException(
+                    "Expired Subscription Cannot Be Reactivated!"
+            );
+        }
 
         subscription.setIsActive(true);
+
         subscription = subscriptionRepository.save(subscription);
 
         return subscriptionMapper.toDTO(subscription);

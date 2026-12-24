@@ -1,155 +1,253 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
     Alert,
     Box,
     Button,
     Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
+    CircularProgress,
     Divider,
     Paper,
-    Snackbar,
-    Switch,
+    Typography,
     Table,
     TableBody,
     TableCell,
     TableContainer,
     TableHead,
-    TableRow,
-    Typography
+    TablePagination,
+    TableRow
 } from "@mui/material";
 
 import {
     CalendarMonth,
     CheckCircle,
-    CreditCard,
     CurrencyRupee,
     History,
-    Star,
     WorkspacePremium
 } from "@mui/icons-material";
 
 import { useTheme } from "@mui/material/styles";
 
+import api from "../../config/api";
 import "./Subscription.css";
 
 const Subscription = () => {
     const theme = useTheme();
 
-    const [billingYearly, setBillingYearly] = useState(false);
-    const [currentPlan, setCurrentPlan] = useState("Free");
-    const [selectedPlan, setSelectedPlan] = useState(null);
-    const [dialogOpen, setDialogOpen] = useState(false);
-    const [snackbar, setSnackbar] = useState(false);
+    const [plans, setPlans] = useState([]);
+    const [subscription, setSubscription] = useState(null);
 
-    // Subscription Plans
-    const plans = [
-        {
-            name: "Free",
-            description: "Perfect for casual readers.",
-            monthlyPrice: 0,
-            yearlyPrice: 0,
-            color: "#64748b",
-            features: [
-                "Borrow up to 2 books",
-                "Basic book browsing",
-                "Standard reading history",
-                "Basic recommendations",
-                "Email notifications"
-            ]
-        },
-        {
-            name: "Basic",
-            description: "For regular book readers.",
-            monthlyPrice: 99,
-            yearlyPrice: 999,
-            color: "#6366f1",
-            features: [
-                "Borrow up to 5 books",
-                "Advanced book browsing",
-                "Extended reading history",
-                "Personalized recommendations",
-                "Priority notifications",
-                "Reservation access"
-            ]
-        },
-        {
-            name: "Premium",
-            description: "For passionate book lovers.",
-            monthlyPrice: 199,
-            yearlyPrice: 1999,
-            color: "#9333ea",
-            popular: true,
-            features: [
-                "Borrow up to 10 books",
-                "Unlimited book browsing",
-                "Complete reading history",
-                "AI book recommendations",
-                "Priority support",
-                "Advanced reservations",
-                "Exclusive member benefits",
-                "Reading analytics"
-            ]
-        }
-    ];
+    // Billing history state
+    const [payments, setPayments] = useState([]);
+    const [paymentTotal, setPaymentTotal] = useState(0);
+    const [paymentLoading, setPaymentLoading] = useState(true);
+    const [paymentHistoryError, setPaymentHistoryError] = useState("");
+    const [currentPage, setCurrentPage] = useState(0);
 
-    // Sample Billing History
-    const billingHistory = [
-        {
-            id: "INV001",
-            plan: "Basic",
-            date: "01 Oct 2026",
-            amount: 99,
-            status: "Paid"
-        },
-        {
-            id: "INV002",
-            plan: "Basic",
-            date: "01 Sep 2026",
-            amount: 99,
-            status: "Paid"
-        },
-        {
-            id: "INV003",
-            plan: "Basic",
-            date: "01 Aug 2026",
-            amount: 99,
-            status: "Paid"
-        }
-    ];
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [subscriptionError, setSubscriptionError] = useState("");
 
-    // Current Subscription Details
-    const subscriptionDetails = {
-        startDate: "01 October 2026",
-        expiryDate: "30 November 2026",
-        paymentMethod: "UPI",
-        nextBilling: "01 December 2026"
+    const [initiatingPlanId, setInitiatingPlanId] = useState(null);
+    const [paymentError, setPaymentError] = useState("");
+
+    // Fetch subscription plans and active subscription
+    useEffect(() => {
+        const fetchSubscriptionData = async () => {
+            try {
+                setLoading(true);
+                setError("");
+                setSubscriptionError("");
+
+                const plansResponse = await api.get(
+                    "/api/subscription-plans"
+                );
+
+                const activePlans = Array.isArray(plansResponse.data)
+                    ? plansResponse.data
+                        .filter((plan) => plan.isActive !== false)
+                        .sort(
+                            (a, b) =>
+                                (a.displayOrder ?? 0) -
+                                (b.displayOrder ?? 0)
+                        )
+                    : [];
+
+                setPlans(activePlans);
+
+                try {
+                    const subscriptionResponse = await api.get(
+                        "/api/subscriptions/user/active"
+                    );
+
+                    setSubscription(subscriptionResponse.data);
+                } catch (subscriptionErr) {
+                    const message =
+                        subscriptionErr.response?.data?.message ||
+                        subscriptionErr.response?.data?.error ||
+                        subscriptionErr.message ||
+                        "";
+
+                    if (
+                        message.toLowerCase().includes(
+                            "no active subscription"
+                        )
+                    ) {
+                        setSubscription(null);
+                    } else {
+                        setSubscriptionError(
+                            "Unable to load your subscription details."
+                        );
+                    }
+                }
+            } catch (err) {
+                console.error("Subscription loading error:", err);
+
+                setError(
+                    err.response?.data?.message ||
+                    "Unable to load subscription plans. Please try again."
+                );
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchSubscriptionData();
+    }, []);
+
+    // Fetch authenticated user's payment history
+    useEffect(() => {
+        const fetchPayments = async () => {
+            try {
+                setPaymentLoading(true);
+                setPaymentHistoryError("");
+
+                const response = await api.get("/api/payments/my", {
+                    params: {
+                        page: currentPage,
+                        size: 10,
+                        sortBy: "createdAt",
+                        sortDir: "DESC"
+                    }
+                });
+
+                setPayments(response.data.content || []);
+                setPaymentTotal(response.data.totalElements || 0);
+            } catch (err) {
+                console.error("Payment history loading error:", err);
+
+                setPaymentHistoryError(
+                    err.response?.data?.message ||
+                    err.response?.data?.error ||
+                    "Unable to load payment history. Please try again."
+                );
+            } finally {
+                setPaymentLoading(false);
+            }
+        };
+
+        fetchPayments();
+    }, [currentPage]);
+
+    const formatDate = (date) => {
+        if (!date) return "—";
+
+        return new Date(date).toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+        });
     };
 
-    // Select Plan
-    const handleSelectPlan = (plan) => {
-        setSelectedPlan(plan);
-        setDialogOpen(true);
+    const formatPrice = (plan) => {
+        const currency = plan.currency || "INR";
+
+        return new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency,
+            maximumFractionDigits: 0
+        }).format(plan.price ?? 0);
     };
 
-    // Confirm Subscription
-    const handleConfirmSubscription = () => {
-        if (selectedPlan) {
-            setCurrentPlan(selectedPlan.name);
-            setDialogOpen(false);
-            setSnackbar(true);
+    // Payment amounts are stored in rupees by the backend
+    const formatPaymentAmount = (amount) =>
+        new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency: "INR",
+            minimumFractionDigits: 2
+        }).format(amount ?? 0);
+
+    const hasActiveSubscription =
+        subscription?.isActive === true &&
+        subscription?.isValid === true &&
+        subscription?.isExpired !== true;
+
+    const isCurrentPlan = (plan) =>
+        hasActiveSubscription &&
+        subscription?.planId === plan.id;
+
+    const handleSubscribe = async (plan) => {
+        try {
+            setInitiatingPlanId(plan.id);
+            setPaymentError("");
+
+            const response = await api.post(
+                "/api/subscriptions/subscribe",
+                {
+                    planId: plan.id
+                }
+            );
+
+            const checkoutUrl = response.data?.checkoutUrl;
+
+            if (!checkoutUrl) {
+                throw new Error(
+                    "Payment checkout URL was not returned by the server."
+                );
+            }
+
+            // Redirect to Razorpay hosted checkout
+            window.location.assign(checkoutUrl);
+        } catch (err) {
+            console.error("Payment initiation error:", err);
+
+            setPaymentError(
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                err.message ||
+                "Unable to initiate payment. Please try again."
+            );
+
+            setInitiatingPlanId(null);
         }
     };
 
-    // Price Calculation
-    const getPrice = (plan) => {
-        return billingYearly
-            ? plan.yearlyPrice
-            : plan.monthlyPrice;
+    const subscriptionStatus = () => {
+        if (!subscription) return "No Active Subscription";
+
+        if (subscription.isExpired) return "Expired";
+
+        if (!subscription.isActive) return "Inactive";
+
+        if (!subscription.isValid) return "Invalid";
+
+        return "Active";
+    };
+
+    const getPaymentStatusColor = (status) => {
+        switch (status) {
+            case "SUCCESS":
+                return "success";
+            case "FAILED":
+                return "error";
+            case "PENDING":
+                return "warning";
+            case "REFUNDED":
+                return "info";
+            default:
+                return "default";
+        }
     };
 
     return (
@@ -163,12 +261,12 @@ const Subscription = () => {
                 "--subscription-border": theme.palette.divider,
                 "--subscription-table-header": theme.palette.action.hover,
                 "--subscription-feature-text": theme.palette.text.secondary,
-                "--subscription-shadow": theme.palette.mode === "dark"
-                    ? "0 5px 20px rgba(0,0,0,0.2)"
-                    : "0 5px 20px rgba(15,23,42,0.05)"
+                "--subscription-shadow":
+                    theme.palette.mode === "dark"
+                        ? "0 5px 20px rgba(0,0,0,0.2)"
+                        : "0 5px 20px rgba(15,23,42,0.05)"
             }}
         >
-
             {/* PAGE HEADER */}
             <Box className="subscription-header">
                 <Box>
@@ -186,348 +284,408 @@ const Subscription = () => {
                 </Box>
             </Box>
 
-            {/* CURRENT SUBSCRIPTION */}
-            <Paper className="current-subscription">
-
-                <Box className="current-subscription-top">
-
-                    <Box className="current-plan-icon">
-                        <WorkspacePremium />
-                    </Box>
-
-                    <Box>
-                        <Typography variant="body2">
-                            YOUR CURRENT PLAN
-                        </Typography>
-
-                        <Typography variant="h5" fontWeight={700}>
-                            {currentPlan} Membership
-                        </Typography>
-                    </Box>
-
-                    <Chip
-                        label="Active"
-                        color="success"
-                    />
-
-                </Box>
-
-                <Divider
+            {loading ? (
+                <Box
                     sx={{
-                        my: 3,
-                        borderColor: "rgba(255,255,255,0.15)"
+                        display: "flex",
+                        justifyContent: "center",
+                        py: 8
                     }}
-                />
-
-                <Box className="subscription-details-grid">
-
-                    <Box className="subscription-detail">
-                        <CalendarMonth />
-                        <Box>
-                            <Typography variant="caption">
-                                Start Date
-                            </Typography>
-                            <Typography fontWeight={600}>
-                                {subscriptionDetails.startDate}
-                            </Typography>
-                        </Box>
-                    </Box>
-
-                    <Box className="subscription-detail">
-                        <CalendarMonth />
-                        <Box>
-                            <Typography variant="caption">
-                                Expiry Date
-                            </Typography>
-                            <Typography fontWeight={600}>
-                                {subscriptionDetails.expiryDate}
-                            </Typography>
-                        </Box>
-                    </Box>
-
-                    <Box className="subscription-detail">
-                        <CreditCard />
-                        <Box>
-                            <Typography variant="caption">
-                                Payment Method
-                            </Typography>
-                            <Typography fontWeight={600}>
-                                {subscriptionDetails.paymentMethod}
-                            </Typography>
-                        </Box>
-                    </Box>
-
-                    <Box className="subscription-detail">
-                        <CurrencyRupee />
-                        <Box>
-                            <Typography variant="caption">
-                                Next Billing
-                            </Typography>
-                            <Typography fontWeight={600}>
-                                {currentPlan === "Free"
-                                    ? "No payment required"
-                                    : subscriptionDetails.nextBilling}
-                            </Typography>
-                        </Box>
-                    </Box>
-
+                >
+                    <CircularProgress />
                 </Box>
-            </Paper>
+            ) : (
+                <>
+                    {/* ERROR MESSAGE */}
+                    {error && (
+                        <Alert severity="error" sx={{ mb: 3 }}>
+                            {error}
+                        </Alert>
+                    )}
 
-            {/* PRICING HEADER */}
-            <Box className="pricing-header">
+                    {subscriptionError && (
+                        <Alert severity="warning" sx={{ mb: 3 }}>
+                            {subscriptionError}
+                        </Alert>
+                    )}
 
-                <Typography variant="h5" fontWeight={700}>
-                    Choose Your Plan
-                </Typography>
+                    {/* CURRENT SUBSCRIPTION */}
+                    <Paper className="current-subscription">
+                        <Box className="current-subscription-top">
+                            <Box className="current-plan-icon">
+                                <WorkspacePremium />
+                            </Box>
 
-                <Typography color="text.secondary">
-                    Find the perfect membership for your reading journey.
-                </Typography>
+                            <Box>
+                                <Typography variant="body2">
+                                    YOUR CURRENT PLAN
+                                </Typography>
 
-                <Box className="billing-toggle">
+                                <Typography variant="h5" fontWeight={700}>
+                                    {subscription?.planName ||
+                                        "No Active Subscription"}
+                                </Typography>
+                            </Box>
 
-                    <Typography color="text.primary">
-                        Monthly
-                    </Typography>
-
-                    <Switch
-                        checked={billingYearly}
-                        onChange={(e) =>
-                            setBillingYearly(e.target.checked)
-                        }
-                    />
-
-                    <Typography color="text.primary">
-                        Yearly
-                    </Typography>
-
-                    <Chip
-                        label="Save with yearly billing"
-                        color="success"
-                        size="small"
-                    />
-
-                </Box>
-            </Box>
-
-            {/* SUBSCRIPTION PLANS */}
-            <Box className="subscription-plans">
-
-                {plans.map((plan) => (
-                    <Paper
-                        key={plan.name}
-                        className={`subscription-plan-card ${
-                            plan.popular ? "popular-plan" : ""
-                        }`}
-                    >
-
-                        {plan.popular && (
                             <Chip
-                                icon={<Star />}
-                                label="Most Popular"
-                                className="popular-badge"
+                                label={subscriptionStatus()}
+                                color={
+                                    hasActiveSubscription
+                                        ? "success"
+                                        : "default"
+                                }
                             />
-                        )}
-
-                        <Box className="plan-icon" sx={{ color: plan.color }}>
-                            <WorkspacePremium />
                         </Box>
 
+                        <Divider
+                            sx={{
+                                my: 3,
+                                borderColor: "rgba(255,255,255,0.15)"
+                            }}
+                        />
+
+                        <Box className="subscription-details-grid">
+                            <Box className="subscription-detail">
+                                <CalendarMonth />
+
+                                <Box>
+                                    <Typography variant="caption">
+                                        Start Date
+                                    </Typography>
+
+                                    <Typography fontWeight={600}>
+                                        {formatDate(subscription?.startDate)}
+                                    </Typography>
+                                </Box>
+                            </Box>
+
+                            <Box className="subscription-detail">
+                                <CalendarMonth />
+
+                                <Box>
+                                    <Typography variant="caption">
+                                        Expiry Date
+                                    </Typography>
+
+                                    <Typography fontWeight={600}>
+                                        {formatDate(subscription?.endDate)}
+                                    </Typography>
+                                </Box>
+                            </Box>
+
+                            <Box className="subscription-detail">
+                                <WorkspacePremium />
+
+                                <Box>
+                                    <Typography variant="caption">
+                                        Maximum Books
+                                    </Typography>
+
+                                    <Typography fontWeight={600}>
+                                        {subscription?.maxBooksAllowed ?? "—"}
+                                    </Typography>
+                                </Box>
+                            </Box>
+
+                            <Box className="subscription-detail">
+                                <CurrencyRupee />
+
+                                <Box>
+                                    <Typography variant="caption">
+                                        Days Remaining
+                                    </Typography>
+
+                                    <Typography fontWeight={600}>
+                                        {hasActiveSubscription
+                                            ? subscription.daysRemaining ?? "—"
+                                            : "—"}
+                                    </Typography>
+                                </Box>
+                            </Box>
+                        </Box>
+                    </Paper>
+
+                    {paymentError && (
+                        <Alert severity="error" sx={{ mb: 3 }}>
+                            {paymentError}
+                        </Alert>
+                    )}
+
+                    {/* PRICING HEADER */}
+                    <Box className="pricing-header">
                         <Typography variant="h5" fontWeight={700}>
-                            {plan.name}
+                            Choose Your Plan
                         </Typography>
 
-                        <Typography
-                            color="text.secondary"
-                            className="plan-description"
-                        >
-                            {plan.description}
+                        <Typography color="text.secondary">
+                            Explore the membership plans available in
+                            LibraryHub.
                         </Typography>
+                    </Box>
 
-                        <Box className="plan-price">
-                            <Typography variant="h3" fontWeight={700}>
-                                ₹{getPrice(plan)}
-                            </Typography>
+                    {/* SUBSCRIPTION PLANS */}
+                    {plans.length === 0 ? (
+                        <Alert severity="info">
+                            No subscription plans are currently available.
+                        </Alert>
+                    ) : (
+                        <Box className="subscription-plans">
+                            {plans.map((plan) => (
+                                <Paper
+                                    key={plan.id}
+                                    className={`subscription-plan-card ${
+                                        plan.isFeatured ? "popular-plan" : ""
+                                    }`}
+                                >
+                                    {plan.isFeatured && (
+                                        <Chip
+                                            icon={<WorkspacePremium />}
+                                            label={
+                                                plan.badgeText ||
+                                                "Featured Plan"
+                                            }
+                                            className="popular-badge"
+                                        />
+                                    )}
 
-                            <Typography color="text.secondary">
-                                / {billingYearly ? "year" : "month"}
-                            </Typography>
+                                    <Box
+                                        className="plan-icon"
+                                        sx={{ color: "#9333ea" }}
+                                    >
+                                        <WorkspacePremium />
+                                    </Box>
+
+                                    <Typography
+                                        variant="h5"
+                                        fontWeight={700}
+                                    >
+                                        {plan.name}
+                                    </Typography>
+
+                                    <Typography
+                                        color="text.secondary"
+                                        className="plan-description"
+                                    >
+                                        {plan.description ||
+                                            "Library membership plan"}
+                                    </Typography>
+
+                                    <Box className="plan-price">
+                                        <Typography
+                                            variant="h3"
+                                            fontWeight={700}
+                                        >
+                                            {formatPrice(plan)}
+                                        </Typography>
+
+                                        <Typography color="text.secondary">
+                                            / {plan.durationDays} days
+                                        </Typography>
+                                    </Box>
+
+                                    <Divider sx={{ my: 2 }} />
+
+                                    <Typography
+                                        fontWeight={600}
+                                        sx={{ mb: 2 }}
+                                    >
+                                        What's included
+                                    </Typography>
+
+                                    <Box className="plan-features">
+                                        <Box className="plan-feature">
+                                            <CheckCircle />
+
+                                            <Typography variant="body2">
+                                                Borrow up to{" "}
+                                                {plan.maxBooksAllowed} books
+                                            </Typography>
+                                        </Box>
+
+                                        <Box className="plan-feature">
+                                            <CheckCircle />
+
+                                            <Typography variant="body2">
+                                                Borrow each book for up to{" "}
+                                                {plan.maxDaysPerBook} days
+                                            </Typography>
+                                        </Box>
+
+                                        <Box className="plan-feature">
+                                            <CheckCircle />
+
+                                            <Typography variant="body2">
+                                                {plan.durationDays}-day
+                                                membership
+                                            </Typography>
+                                        </Box>
+                                    </Box>
+
+                                    <Box className="plan-action">
+                                        <Button
+                                            fullWidth
+                                            variant={
+                                                isCurrentPlan(plan)
+                                                    ? "outlined"
+                                                    : "contained"
+                                            }
+                                            disabled={
+                                                initiatingPlanId !== null ||
+                                                isCurrentPlan(plan)
+                                            }
+                                            onClick={() => handleSubscribe(plan)}
+                                        >
+                                            {initiatingPlanId === plan.id
+                                                ? "Redirecting to Payment..."
+                                                : isCurrentPlan(plan)
+                                                    ? "Current Plan"
+                                                    : "Subscribe Now"}
+                                        </Button>
+                                    </Box>
+                                </Paper>
+                            ))}
+                        </Box>
+                    )}
+
+                    {/* BILLING HISTORY */}
+                    <Paper className="billing-history">
+                        <Box className="billing-header">
+                            <Box>
+                                <Typography variant="h6" fontWeight={700}>
+                                    Billing History
+                                </Typography>
+
+                                <Typography
+                                    variant="body2"
+                                    color="text.secondary"
+                                >
+                                    Your subscription payment records.
+                                </Typography>
+                            </Box>
+
+                            <History
+                                sx={{
+                                    color: "primary.main",
+                                    fontSize: 28
+                                }}
+                            />
                         </Box>
 
                         <Divider sx={{ my: 2 }} />
 
-                        <Typography fontWeight={600} sx={{ mb: 2 }}>
-                            What's included
-                        </Typography>
-
-                        <Box className="plan-features">
-
-                            {plan.features.map((feature, index) => (
-                                <Box className="plan-feature" key={index}>
-                                    <CheckCircle />
-
-                                    <Typography variant="body2">
-                                        {feature}
-                                    </Typography>
-                                </Box>
-                            ))}
-
-                        </Box>
-
-                        <Box className="plan-action">
-                            <Button
-                                fullWidth
-                                variant={
-                                    currentPlan === plan.name
-                                        ? "outlined"
-                                        : "contained"
-                                }
-                                disabled={currentPlan === plan.name}
-                                onClick={() => handleSelectPlan(plan)}
+                        {paymentLoading ? (
+                            <Box
+                                sx={{
+                                    display: "flex",
+                                    justifyContent: "center",
+                                    py: 4
+                                }}
                             >
-                                {currentPlan === plan.name
-                                    ? "Current Plan"
-                                    : plan.monthlyPrice > 0
-                                        ? "Choose Plan"
-                                        : "Switch to Free"}
-                            </Button>
-                        </Box>
+                                <CircularProgress />
+                            </Box>
+                        ) : paymentHistoryError ? (
+                            <Alert severity="error">
+                                {paymentHistoryError}
+                            </Alert>
+                        ) : payments.length === 0 ? (
+                            <Alert severity="info">
+                                No payment records found.
+                            </Alert>
+                        ) : (
+                            <>
+                                <TableContainer>
+                                    <Table>
+                                        <TableHead>
+                                            <TableRow>
+                                                <TableCell>Date</TableCell>
+                                                <TableCell>
+                                                    Description
+                                                </TableCell>
+                                                <TableCell>Type</TableCell>
+                                                <TableCell>Amount</TableCell>
+                                                <TableCell>Gateway</TableCell>
+                                                <TableCell>Status</TableCell>
+                                                <TableCell>
+                                                    Reference
+                                                </TableCell>
+                                            </TableRow>
+                                        </TableHead>
 
+                                        <TableBody>
+                                            {payments.map((payment) => (
+                                                <TableRow
+                                                    key={payment.id}
+                                                    hover
+                                                >
+                                                    <TableCell>
+                                                        {formatDate(
+                                                            payment.createdAt
+                                                        )}
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        {payment.description ||
+                                                            "—"}
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        {payment.paymentType ||
+                                                            "—"}
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        <Typography
+                                                            fontWeight={600}
+                                                        >
+                                                            {formatPaymentAmount(
+                                                                payment.amount
+                                                            )}
+                                                        </Typography>
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        {payment.gateway || "—"}
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        <Chip
+                                                            size="small"
+                                                            label={
+                                                                payment.status ||
+                                                                "UNKNOWN"
+                                                            }
+                                                            color={getPaymentStatusColor(
+                                                                payment.status
+                                                            )}
+                                                        />
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        {payment.transactionId ||
+                                                            payment.gatewayPaymentId ||
+                                                            `#${payment.id}`}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </TableContainer>
+
+                                <TablePagination
+                                    component="div"
+                                    count={paymentTotal}
+                                    page={currentPage}
+                                    rowsPerPage={10}
+                                    rowsPerPageOptions={[10]}
+                                    onPageChange={(_, newPage) =>
+                                        setCurrentPage(newPage)
+                                    }
+                                />
+                            </>
+                        )}
                     </Paper>
-                ))}
-
-            </Box>
-
-            {/* BILLING HISTORY */}
-            <Paper className="billing-history">
-
-                <Box className="billing-header">
-                    <Box>
-                        <Typography variant="h6" fontWeight={700}>
-                            Billing History
-                        </Typography>
-
-                        <Typography variant="body2" color="text.secondary">
-                            View your previous subscription payments.
-                        </Typography>
-                    </Box>
-
-                    <History
-                        sx={{
-                            color: "primary.main",
-                            fontSize: 28
-                        }}
-                    />
-                </Box>
-
-                <Divider sx={{ my: 2 }} />
-
-                <TableContainer>
-                    <Table>
-
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Invoice ID</TableCell>
-                                <TableCell>Plan</TableCell>
-                                <TableCell>Date</TableCell>
-                                <TableCell>Amount</TableCell>
-                                <TableCell>Status</TableCell>
-                            </TableRow>
-                        </TableHead>
-
-                        <TableBody>
-                            {billingHistory.map((invoice) => (
-                                <TableRow key={invoice.id} hover>
-
-                                    <TableCell>
-                                        <Typography fontWeight={600} color="primary">
-                                            {invoice.id}
-                                        </Typography>
-                                    </TableCell>
-
-                                    <TableCell>{invoice.plan}</TableCell>
-                                    <TableCell>{invoice.date}</TableCell>
-                                    <TableCell>₹{invoice.amount}</TableCell>
-
-                                    <TableCell>
-                                        <Chip
-                                            label={invoice.status}
-                                            color="success"
-                                            size="small"
-                                        />
-                                    </TableCell>
-
-                                </TableRow>
-                            ))}
-                        </TableBody>
-
-                    </Table>
-                </TableContainer>
-            </Paper>
-
-            {/* CONFIRMATION DIALOG */}
-            <Dialog
-                open={dialogOpen}
-                onClose={() => setDialogOpen(false)}
-                maxWidth="xs"
-                fullWidth
-            >
-                <DialogTitle>
-                    Confirm Subscription
-                </DialogTitle>
-
-                <DialogContent>
-                    {selectedPlan && (
-                        <Box sx={{ py: 2 }}>
-                            <Typography color="text.secondary">
-                                You selected
-                            </Typography>
-
-                            <Typography variant="h5" fontWeight={700}>
-                                {selectedPlan.name} Plan
-                            </Typography>
-
-                            <Typography sx={{ mt: 2 }}>
-                                Amount: ₹{getPrice(selectedPlan)}
-                            </Typography>
-
-                            <Typography variant="body2" color="text.secondary">
-                                Billing: {billingYearly ? "Yearly" : "Monthly"}
-                            </Typography>
-                        </Box>
-                    )}
-                </DialogContent>
-
-                <DialogActions sx={{ p: 2 }}>
-                    <Button onClick={() => setDialogOpen(false)}>
-                        Cancel
-                    </Button>
-
-                    <Button
-                        variant="contained"
-                        onClick={handleConfirmSubscription}
-                    >
-                        Confirm
-                    </Button>
-                </DialogActions>
-            </Dialog>
-
-            {/* SUCCESS MESSAGE */}
-            <Snackbar
-                open={snackbar}
-                autoHideDuration={3000}
-                onClose={() => setSnackbar(false)}
-            >
-                <Alert
-                    severity="success"
-                    variant="filled"
-                    onClose={() => setSnackbar(false)}
-                >
-                    Subscription updated successfully!
-                </Alert>
-            </Snackbar>
-
+                </>
+            )}
         </Box>
     );
 };

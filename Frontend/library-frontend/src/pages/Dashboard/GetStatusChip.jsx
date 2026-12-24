@@ -19,7 +19,11 @@ const GetStatusChip = ({ status }) => {
         READY: {
             label: "Ready for Pickup",
             color: "success"
-        }
+        },
+        CHECKED_OUT: {
+            label: "Checked Out",
+            color: "success"
+        },
     };
 
     const config = configs[status] || {

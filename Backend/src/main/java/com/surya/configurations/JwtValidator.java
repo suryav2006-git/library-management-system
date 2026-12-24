@@ -5,6 +5,7 @@ import java.util.List;
 
 import javax.crypto.SecretKey;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -21,47 +22,77 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-public class JwtValidator extends OncePerRequestFilter{
+public class JwtValidator extends OncePerRequestFilter {
 
+    private final SecretKey key;
+
+    public JwtValidator(@Value("${jwt.secret}") String secret) {
+        this.key = Keys.hmacShaKeyFor(secret.getBytes());
+    }
+
+    
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-         HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-            
-        String jwt = request.getHeader(JwtConstant.JWT_HEADER); 
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain)
+            throws ServletException, IOException {
 
-        //Bearer ajajjjaj
-        if(jwt != null) {
-            jwt = jwt.substring(7);
-            
-            try {
-                SecretKey key = Keys.hmacShaKeyFor(JwtConstant.SECRET_KEY.getBytes());
-                Claims claims = Jwts.parser().verifyWith(key).build()
-                                            .parseSignedClaims(jwt).getPayload();
+        String jwt = request.getHeader(JwtConstant.JWT_HEADER);
 
-                String email = String.valueOf(claims.get("email"));
+        if (jwt == null || !jwt.startsWith("Bearer ")) {
+            SecurityContextHolder.clearContext();
+            filterChain.doFilter(request, response);
+            return;
+        }
 
-                String authorities = String.valueOf(claims.get("authorities"));
-                List<GrantedAuthority> authoritiesList = AuthorityUtils
-                                        .commaSeparatedStringToAuthorityList(authorities);
-                
-                Authentication auth = new UsernamePasswordAuthenticationToken(
-                    email, null, authoritiesList
-                );
-                SecurityContextHolder.getContext().setAuthentication(auth);
+        jwt = jwt.substring(7);
 
-            } catch (Exception e) {
-                throw new BadCredentialsException("Invalid JWT token");
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(key)
+                    .build()
+                    .parseSignedClaims(jwt)
+                    .getPayload();
+
+            String email = claims.get("email", String.class);
+            String authorities = claims.get("authorities", String.class);
+
+            if (email == null || email.isBlank()) {
+                throw new BadCredentialsException("Missing email claim");
             }
+
+            if (authorities == null || authorities.isBlank()) {
+                throw new BadCredentialsException("Missing authorities claim");
+            }
+
+            List<GrantedAuthority> authoritiesList =
+                    AuthorityUtils.commaSeparatedStringToAuthorityList(authorities);
+
+            if (authoritiesList.isEmpty()) {
+                throw new BadCredentialsException("Invalid authorities claim");
+            }
+
+            Authentication auth = new UsernamePasswordAuthenticationToken(
+                    email, null, authoritiesList);
+
+            SecurityContextHolder.getContext().setAuthentication(auth);
+
+        } catch (Exception e) {
+            SecurityContextHolder.clearContext();
+
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
+
+            response.getWriter().write(
+                    "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Invalid JWT token\"}"
+            );
+
+            return;
         }
 
         filterChain.doFilter(request, response);
-         
-        
-        
     }
 
-
-
 }
-    
-

@@ -13,12 +13,17 @@ import {
     Divider,
     Paper,
     Typography,
+    Button,
 } from "@mui/material";
 
 import { useTheme } from "@mui/material/styles";
 import { getStatusColor } from "./getStatusColor";
 
-const MyReservationCard = ({ reservation }) => {
+const MyReservationCard = ({
+    reservation,
+    onCancel,
+    cancelling,
+}) => {
     const theme = useTheme();
     const isDark = theme.palette.mode === "dark";
 
@@ -102,8 +107,10 @@ const MyReservationCard = ({ reservation }) => {
                 <Typography
                     variant="body2"
                     fontWeight={700}
-                    letterSpacing={1}
-                    textTransform="uppercase"
+                    sx={{
+                        letterSpacing: 1,
+                        textTransform: "uppercase",
+                    }}
                 >
                     {reservation.status}
                 </Typography>
@@ -187,7 +194,7 @@ const MyReservationCard = ({ reservation }) => {
                                     variant="caption"
                                     fontWeight={700}
                                     color="text.secondary"
-                                    textTransform="uppercase"
+                                    sx={{ textTransform: "uppercase" }}
                                 >
                                     {item.label}
                                 </Typography>
@@ -202,6 +209,20 @@ const MyReservationCard = ({ reservation }) => {
                             </Box>
                         </Box>
                     ))}
+
+                    {/* Cancel Reservation */}
+                    {reservation.canBeCancelled && (
+                    <Button
+                        fullWidth
+                        variant="outlined"
+                        color="error"
+                        sx={{ mt: 3 }}
+                        disabled={cancelling}
+                        onClick={onCancel}
+                    >
+                        {cancelling ? "Cancelling..." : "Cancel Reservation"}
+                    </Button>
+                )}
                 </Box>
             </Box>
         </Paper>

@@ -40,6 +40,22 @@ public class PaymentController {
         }
     }
 
+    @PostMapping("/reconcile")
+    public ResponseEntity<?> reconcilePayment(
+            @RequestParam String transactionId) {
+
+        try {
+            PaymentDTO payment =
+                    paymentService.reconcilePayment(transactionId);
+
+            return ResponseEntity.ok(payment);
+
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ApiResponse(e.getMessage(), false));
+        }
+    }
+
     @GetMapping
     public ResponseEntity<?> getAllPayments(
             @RequestParam(defaultValue = "0") int page,
@@ -56,6 +72,28 @@ public class PaymentController {
 
         return ResponseEntity.ok(payments);
 
+    }
+
+    @GetMapping("/my")
+    public ResponseEntity<?> getMyPayments(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "DESC") String sortDir) {
+
+        try {
+            Sort sort = sortDir.equalsIgnoreCase("DESC")
+                    ? Sort.by(sortBy).descending()
+                    : Sort.by(sortBy).ascending();
+
+            Pageable pageable = PageRequest.of(page, size, sort);
+
+            return ResponseEntity.ok(paymentService.getMyPayments(pageable));
+
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ApiResponse(e.getMessage(), false));
+        }
     }
 
 }

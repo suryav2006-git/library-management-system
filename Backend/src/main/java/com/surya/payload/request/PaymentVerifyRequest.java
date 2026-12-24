@@ -11,7 +11,12 @@ public class PaymentVerifyRequest {
 
     private String razorpayPaymentId;
 
-    private String stripePaymentIntentId;
-    private String stripePaymentIntentStatus;
+    private String razorpayPaymentLinkId;
+
+    private String razorpayPaymentLinkReferenceId;
+
+    private String razorpayPaymentLinkStatus;
+
+    private String razorpaySignature;
 
 }

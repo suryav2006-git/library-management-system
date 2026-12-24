@@ -3,9 +3,16 @@ import {
     BookmarkRemove,
     MenuBook,
 } from "@mui/icons-material";
-import { Box, Typography } from "@mui/material";
 
-const WishlistBookCard = ({ book, onRemove }) => {
+import {
+    Box,
+    Typography,
+    CircularProgress,
+} from "@mui/material";
+
+const WishlistBookCard = ({ book, onRemove, removing }) => {
+    const isAvailable = (book.availableCopies ?? 0) > 0;
+
     return (
         <Box
             className="wishlist-card"
@@ -14,10 +21,23 @@ const WishlistBookCard = ({ book, onRemove }) => {
             }}
         >
             {/* Book Cover */}
-            <div className={`wishlist-cover cover-${book.coverColor}`}>
-                <MenuBook className="wishlist-cover-icon" />
-
-                <span>{book.title}</span>
+            <div className="wishlist-cover">
+                {book.coverImageUrl ? (
+                    <img
+                        src={book.coverImageUrl}
+                        alt={book.title}
+                        style={{
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "cover",
+                        }}
+                    />
+                ) : (
+                    <>
+                        <MenuBook className="wishlist-cover-icon" />
+                        <span>{book.title}</span>
+                    </>
+                )}
             </div>
 
             {/* Book Details */}
@@ -46,28 +66,32 @@ const WishlistBookCard = ({ book, onRemove }) => {
                     <button
                         className="wishlist-remove"
                         onClick={() => onRemove(book.id)}
+                        disabled={removing}
                         title="Remove from wishlist"
                         aria-label={`Remove ${book.title} from wishlist`}
                     >
-                        <BookmarkRemove />
+                        {removing ? (
+                            <CircularProgress size={18} />
+                        ) : (
+                            <BookmarkRemove />
+                        )}
                     </button>
                 </div>
 
                 {/* Category and Status */}
                 <div className="wishlist-card-footer">
                     <span className="wishlist-category">
-                        {book.category}
+                        {book.genreName || "Uncategorized"}
                     </span>
 
                     <span
-                        className={`wishlist-status ${book.status === "AVAILABLE"
+                        className={`wishlist-status ${
+                            isAvailable
                                 ? "status-available"
                                 : "status-unavailable"
-                            }`}
+                        }`}
                     >
-                        {book.status === "AVAILABLE"
-                            ? "Available"
-                            : "Unavailable"}
+                        {isAvailable ? "Available" : "Unavailable"}
                     </span>
                 </div>
             </div>
