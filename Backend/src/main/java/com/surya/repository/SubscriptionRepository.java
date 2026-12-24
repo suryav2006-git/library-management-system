@@ -8,6 +8,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+
 import com.surya.modal.Subscription;
 
 public interface SubscriptionRepository extends JpaRepository<Subscription, Long> {
@@ -23,5 +26,11 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Long
             "AND s.endDate < :today ")
     List<Subscription> findExpiredActiveSubscription(
             @Param("today") LocalDate today);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Subscription s WHERE s.id = :subscriptionId")
+    Optional<Subscription> findByIdForUpdate(
+            @Param("subscriptionId") Long subscriptionId
+    );
 
 }

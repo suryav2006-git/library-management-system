@@ -27,6 +27,7 @@ import com.surya.domain.PaymentStatus;
 import com.surya.domain.PaymentType;
 import com.surya.modal.Payment;
 import com.surya.repository.PaymentRepository;
+import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 
@@ -130,17 +131,18 @@ public class SubscriptionImpl implements SubscriptionService {
     }
 
     @Override
+    @Transactional
     public SubscriptionDTO activateSubscription(
             Long subscriptionId,
             Long paymentId
     ) throws SubscriptionException {
 
-        Subscription subscription = subscriptionRepository.findById(subscriptionId)
-                .orElseThrow(
-                        () -> new SubscriptionException(
-                                "Subscription Not Found!"
-                        )
-                );
+        Subscription subscription = subscriptionRepository.findByIdForUpdate(subscriptionId)
+            .orElseThrow(
+                    () -> new SubscriptionException(
+                            "Subscription Not Found!"
+                    )
+            );
 
         Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(
@@ -182,6 +184,20 @@ public class SubscriptionImpl implements SubscriptionService {
         // Prevent repeated activation
         if (Boolean.TRUE.equals(subscription.getIsActive())) {
             return subscriptionMapper.toDTO(subscription);
+        }
+
+        // Cancelled subscriptions cannot be reactivated
+        if (subscription.getCancelledAt() != null) {
+            throw new SubscriptionException(
+                    "Cancelled Subscription Cannot Be Reactivated!"
+            );
+        }
+
+        // Expired subscriptions cannot be reactivated using an old payment
+        if (subscription.isExpired()) {
+            throw new SubscriptionException(
+                    "Expired Subscription Cannot Be Reactivated!"
+            );
         }
 
         subscription.setIsActive(true);

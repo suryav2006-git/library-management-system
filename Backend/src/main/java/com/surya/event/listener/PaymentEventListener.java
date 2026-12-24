@@ -44,6 +44,11 @@ public class PaymentEventListener {
 
             case MEMBERSHIP:
 
+                if (payment.getSubscription() == null) {
+                    throw new IllegalStateException(
+                            "Subscription not associated with successful payment");
+                }
+
                 subscriptionService.activateSubscription(
                         payment.getSubscription().getId(),
                         payment.getId()

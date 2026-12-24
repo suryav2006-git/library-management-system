@@ -1,4 +1,3 @@
-
 package com.surya.configurations;
 
 import java.io.IOException;
@@ -31,6 +30,7 @@ public class JwtValidator extends OncePerRequestFilter {
         this.key = Keys.hmacShaKeyFor(secret.getBytes());
     }
 
+    
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
@@ -40,54 +40,59 @@ public class JwtValidator extends OncePerRequestFilter {
 
         String jwt = request.getHeader(JwtConstant.JWT_HEADER);
 
-        if (jwt != null && jwt.startsWith("Bearer ")) {
-            jwt = jwt.substring(7);
+        if (jwt == null || !jwt.startsWith("Bearer ")) {
+            SecurityContextHolder.clearContext();
+            filterChain.doFilter(request, response);
+            return;
+        }
 
-            try {
-                Claims claims = Jwts.parser()
-                        .verifyWith(key)
-                        .build()
-                        .parseSignedClaims(jwt)
-                        .getPayload();
+        jwt = jwt.substring(7);
 
-                String email = claims.get("email", String.class);
-                String authorities = claims.get("authorities", String.class);
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(key)
+                    .build()
+                    .parseSignedClaims(jwt)
+                    .getPayload();
 
-                if (email == null || email.isBlank()) {
-                    throw new BadCredentialsException("Missing email claim");
-                }
+            String email = claims.get("email", String.class);
+            String authorities = claims.get("authorities", String.class);
 
-                if (authorities == null || authorities.isBlank()) {
-                    throw new BadCredentialsException("Missing authorities claim");
-                }
-
-                List<GrantedAuthority> authoritiesList =
-                        AuthorityUtils.commaSeparatedStringToAuthorityList(authorities);
-
-                if (authoritiesList.isEmpty()) {
-                    throw new BadCredentialsException("Invalid authorities claim");
-                }
-
-                Authentication auth = new UsernamePasswordAuthenticationToken(
-                        email, null, authoritiesList);
-
-                SecurityContextHolder.getContext().setAuthentication(auth);
-
-            } catch (Exception e) {
-                SecurityContextHolder.clearContext();
-
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                response.setContentType("application/json");
-                response.setCharacterEncoding("UTF-8");
-
-                response.getWriter().write(
-                    "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Invalid JWT token\"}"
-                );
-
-                return;
+            if (email == null || email.isBlank()) {
+                throw new BadCredentialsException("Missing email claim");
             }
+
+            if (authorities == null || authorities.isBlank()) {
+                throw new BadCredentialsException("Missing authorities claim");
+            }
+
+            List<GrantedAuthority> authoritiesList =
+                    AuthorityUtils.commaSeparatedStringToAuthorityList(authorities);
+
+            if (authoritiesList.isEmpty()) {
+                throw new BadCredentialsException("Invalid authorities claim");
+            }
+
+            Authentication auth = new UsernamePasswordAuthenticationToken(
+                    email, null, authoritiesList);
+
+            SecurityContextHolder.getContext().setAuthentication(auth);
+
+        } catch (Exception e) {
+            SecurityContextHolder.clearContext();
+
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
+
+            response.getWriter().write(
+                    "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Invalid JWT token\"}"
+            );
+
+            return;
         }
 
         filterChain.doFilter(request, response);
     }
+
 }
