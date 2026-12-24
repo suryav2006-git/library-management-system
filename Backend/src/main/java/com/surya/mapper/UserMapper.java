@@ -21,6 +21,7 @@ public class UserMapper {
         userDTO.setPhone(user.getPhone());
         userDTO.setRole(user.getRole());
         userDTO.setLastLogin(user.getLastLogin());
+        userDTO.setCreatedAt(user.getCreatedAt());
         return userDTO;
     }
 

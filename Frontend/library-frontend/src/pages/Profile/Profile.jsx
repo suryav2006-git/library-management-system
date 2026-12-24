@@ -43,13 +43,18 @@ const Profile = () => {
         name: "",
         email: "",
         phone: "",
-        role: ""
+        role: "",
+        createdAt: null
     });
 
     const [originalProfile, setOriginalProfile] = useState(null);
 
     const [loans, setLoans] = useState([]);
     const [reservations, setReservations] = useState([]);
+
+    const [subscription, setSubscription] = useState(null);
+    const [subscriptionLoading, setSubscriptionLoading] = useState(true);
+
     const [libraryLoading, setLibraryLoading] = useState(true);
 
     const [snackbar, setSnackbar] = useState({
@@ -71,7 +76,8 @@ const Profile = () => {
                     name: data.fullName || "",
                     email: data.email || "",
                     phone: data.phone || "",
-                    role: data.role || ""
+                    role: data.role || "",
+                    createdAt: data.createdAt || null
                 };
 
                 setProfile(profileData);
@@ -139,6 +145,65 @@ const Profile = () => {
         fetchLibraryData();
     }, []);
 
+    // Fetch logged-in user's active subscription
+    useEffect(() => {
+        const fetchSubscription = async () => {
+            try {
+                const response = await api.get(
+                    "/api/subscriptions/user/active"
+                );
+
+                setSubscription(response.data);
+            } catch (error) {
+                const message =
+                    error.response?.data?.message || error.message || "";
+
+                // No active subscription is an expected situation.
+                if (
+                    error.response?.status !== 404 &&
+                    !message.includes("No Active Subscription Found")
+                ) {
+                    console.error(
+                        "Failed to load subscription:",
+                        error
+                    );
+                }
+
+                setSubscription(null);
+            } finally {
+                setSubscriptionLoading(false);
+            }
+        };
+
+        fetchSubscription();
+    }, []);
+
+    // Format dates for display
+    const formatDate = (dateValue) => {
+        if (!dateValue) {
+            return "Not available";
+        }
+
+        const date = new Date(dateValue);
+
+        if (Number.isNaN(date.getTime())) {
+            return "Not available";
+        }
+
+        return date.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "long",
+            year: "numeric"
+        });
+    };
+
+    const membershipDate = formatDate(profile.createdAt);
+
+    const subscriptionIsActive =
+        subscription?.isActive === true &&
+        subscription?.isValid === true &&
+        subscription?.isExpired !== true;
+
     // Handle input changes
     const handleChange = (event) => {
         const { name, value } = event.target;
@@ -184,7 +249,8 @@ const Profile = () => {
                 name: data.fullName || "",
                 email: data.email || "",
                 phone: data.phone || "",
-                role: data.role || ""
+                role: data.role || "",
+                createdAt: data.createdAt || profile.createdAt
             };
 
             setProfile(updatedProfile);
@@ -310,8 +376,20 @@ const Profile = () => {
 
                         <Box className="profile-badges">
                             <Chip
-                                label="Active Member"
-                                color="success"
+                                label={
+                                    subscriptionLoading
+                                        ? "Checking Subscription..."
+                                        : subscriptionIsActive
+                                            ? "Active Subscription"
+                                            : "No Active Subscription"
+                                }
+                                color={
+                                    subscriptionLoading
+                                        ? "default"
+                                        : subscriptionIsActive
+                                            ? "success"
+                                            : "default"
+                                }
                                 size="small"
                             />
 
@@ -514,7 +592,7 @@ const Profile = () => {
                             </Typography>
 
                             <Typography fontWeight={600}>
-                                Not available
+                                {membershipDate}
                             </Typography>
                         </Box>
 
@@ -540,11 +618,82 @@ const Profile = () => {
                             </Typography>
 
                             <Typography fontWeight={600}>
-                                {profile.role === "ROLE_ADMIN"
-                                    ? "Administrator"
-                                    : "Library Member"}
+                                {subscriptionLoading
+                                    ? "Loading..."
+                                    : subscription?.planName ||
+                                    "No Active Subscription"}
                             </Typography>
                         </Box>
+
+                        <Box
+                            className="membership-item"
+                            sx={{ borderColor: "divider" }}
+                        >
+                            <Typography color="text.secondary">
+                                Subscription Status
+                            </Typography>
+
+                            <Chip
+                                label={
+                                    subscriptionLoading
+                                        ? "Loading..."
+                                        : subscriptionIsActive
+                                            ? "Active"
+                                            : "Inactive"
+                                }
+                                color={
+                                    subscriptionLoading
+                                        ? "default"
+                                        : subscriptionIsActive
+                                            ? "success"
+                                            : "default"
+                                }
+                                size="small"
+                            />
+                        </Box>
+
+                        {subscription && (
+                            <>
+                                <Box
+                                    className="membership-item"
+                                    sx={{ borderColor: "divider" }}
+                                >
+                                    <Typography color="text.secondary">
+                                        Subscription Start Date
+                                    </Typography>
+
+                                    <Typography fontWeight={600}>
+                                        {formatDate(subscription.startDate)}
+                                    </Typography>
+                                </Box>
+
+                                <Box
+                                    className="membership-item"
+                                    sx={{ borderColor: "divider" }}
+                                >
+                                    <Typography color="text.secondary">
+                                        Subscription End Date
+                                    </Typography>
+
+                                    <Typography fontWeight={600}>
+                                        {formatDate(subscription.endDate)}
+                                    </Typography>
+                                </Box>
+
+                                <Box
+                                    className="membership-item"
+                                    sx={{ borderColor: "divider" }}
+                                >
+                                    <Typography color="text.secondary">
+                                        Days Remaining
+                                    </Typography>
+
+                                    <Typography fontWeight={600}>
+                                        {subscription.daysRemaining ?? "—"}
+                                    </Typography>
+                                </Box>
+                            </>
+                        )}
                     </Box>
                 </Paper>
             </Box>
