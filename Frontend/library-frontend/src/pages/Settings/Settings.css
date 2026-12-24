@@ -219,3 +219,16 @@
     }
 
 }
+
+/* Tamil font rendering fix */
+html[lang="ta"] .settings-page,
+html[lang="ta"] .settings-page .MuiTypography-root,
+html[lang="ta"] .settings-page .settings-menu-title,
+html[lang="ta"] .settings-page .settings-menu-item {
+    font-family: "Noto Sans Tamil", sans-serif !important;
+}
+
+html[lang="ta"] .settings-menu-title {
+    letter-spacing: normal;
+    text-transform: none;
+}

@@ -3,13 +3,44 @@ import { Box, Toolbar } from "@mui/material";
 import { Outlet } from "react-router";
 import UserSidebar from "./UserSidebar";
 import Navbar from "./Navbar";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import api from "../../config/api";
+import i18n from "../../i18n";
 
 const drawerWidth = 280;
 
 const UserLayout = () => {
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const menuButtonRef = useRef(null);
+
+    useEffect(() => {
+        const loadUserLanguage = async () => {
+            const token = sessionStorage.getItem("jwt");
+
+            if (!token) return;
+
+            try {
+                const { data } = await api.get("/api/users/preferences");
+
+                const languageMap = {
+                    English: "en",
+                    Tamil: "ta",
+                    Hindi: "hi",
+                };
+
+                await i18n.changeLanguage(
+                    languageMap[data.language] || "en"
+                );
+            } catch (error) {
+                console.error(
+                    "Failed to load saved language:",
+                    error.response?.data || error.message
+                );
+            }
+        };
+
+        loadUserLanguage();
+    }, []);
 
     const handleDrawerToggle = () => {
         if (sidebarOpen) {
@@ -32,7 +63,6 @@ const UserLayout = () => {
                 color: "text.primary",
             }}
         >
-
             <Navbar
                 handleDrawerToggle={handleDrawerToggle}
                 menuButtonRef={menuButtonRef}
@@ -62,7 +92,6 @@ const UserLayout = () => {
                     <Outlet />
                 </Box>
             </Box>
-
         </Box>
     );
 };

@@ -72,37 +72,18 @@ const Settings = () => {
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-    const [notifications, setNotifications] = useState(() => {
-        const savedNotifications = localStorage.getItem(
-            "libraryhub-notifications"
-        );
-
-        if (savedNotifications) {
-            try {
-                return {
-                    email: true,
-                    dueDate: true,
-                    reservations: true,
-                    newBooks: false,
-                    ...JSON.parse(savedNotifications)
-                };
-            } catch {
-                // Use default preferences if stored data is invalid.
-            }
-        }
-
-        return {
-            email: true,
-            dueDate: true,
-            reservations: true,
-            newBooks: false
-        };
+    // Backend preferences state.
+    const [preferences, setPreferences] = useState({
+        language: "English",
+        emailNotifications: true,
+        dueDateReminders: true,
+        reservationUpdates: true,
+        newBookNotifications: false
     });
 
-    const [preferences, setPreferences] = useState(() => ({
-        language:
-            localStorage.getItem("libraryhub-language") || "English"
-    }));
+    const [preferencesLoading, setPreferencesLoading] = useState(true);
+    const [preferencesSaving, setPreferencesSaving] = useState(false);
+    const [preferencesError, setPreferencesError] = useState("");
 
     const [message, setMessage] = useState({
         open: false,
@@ -152,6 +133,49 @@ const Settings = () => {
         fetchProfile();
 
     }, []);
+
+    // Load logged-in user's preferences from the backend.
+    useEffect(() => {
+
+        const fetchPreferences = async () => {
+            try {
+                setPreferencesLoading(true);
+                setPreferencesError("");
+
+                const response = await api.get("/api/users/preferences");
+                const data = response.data;
+
+                const loadedPreferences = {
+                    language: data.language,
+                    emailNotifications: data.emailNotifications,
+                    dueDateReminders: data.dueDateReminders,
+                    reservationUpdates: data.reservationUpdates,
+                    newBookNotifications: data.newBookNotifications
+                };
+
+                setPreferences(loadedPreferences);
+
+                await i18n.changeLanguage(
+                    LANGUAGE_MAP[data.language] || "en"
+                );
+
+            } catch (error) {
+                console.error("Failed to load preferences:", error);
+
+                setPreferencesError(
+                    error.response?.data?.message ||
+                    error.response?.data ||
+                    "Unable to load your preferences."
+                );
+
+            } finally {
+                setPreferencesLoading(false);
+            }
+        };
+
+        fetchPreferences();
+
+    }, [i18n]);
 
     const showMessage = (text, severity = "success") => {
         setMessage({
@@ -278,38 +302,64 @@ const Settings = () => {
         }
     };
 
-    // Update language immediately and persist it.
-    const handleLanguageChange = (e) => {
-        const selectedLanguage = e.target.value;
+    // Save preferences to the backend.
+    const handleSavePreferences = async (updatedPreferences) => {
 
-        setPreferences({
-            language: selectedLanguage
-        });
+        try {
+            setPreferencesSaving(true);
+            setPreferencesError("");
 
-        localStorage.setItem(
-            "libraryhub-language",
-            selectedLanguage
-        );
-
-        i18n.changeLanguage(
-            LANGUAGE_MAP[selectedLanguage] || "en"
-        );
-    };
-
-    // Persist notification preferences.
-    const handleNotificationChange = (id, checked) => {
-        setNotifications((previous) => {
-            const updatedNotifications = {
-                ...previous,
-                [id]: checked
-            };
-
-            localStorage.setItem(
-                "libraryhub-notifications",
-                JSON.stringify(updatedNotifications)
+            const response = await api.put(
+                "/api/users/preferences",
+                updatedPreferences
             );
 
-            return updatedNotifications;
+            const data = response.data;
+
+            const savedPreferences = {
+                language: data.language,
+                emailNotifications: data.emailNotifications,
+                dueDateReminders: data.dueDateReminders,
+                reservationUpdates: data.reservationUpdates,
+                newBookNotifications: data.newBookNotifications
+            };
+
+            setPreferences(savedPreferences);
+
+            await i18n.changeLanguage(
+                LANGUAGE_MAP[data.language] || "en"
+            );
+
+            showMessage("Preferences saved successfully.");
+
+        } catch (error) {
+            console.error("Failed to save preferences:", error);
+
+            showMessage(
+                error.response?.data?.message ||
+                error.response?.data ||
+                "Failed to save preferences.",
+                "error"
+            );
+
+        } finally {
+            setPreferencesSaving(false);
+        }
+    };
+
+    // Handle language selection.
+    const handleLanguageChange = (e) => {
+        handleSavePreferences({
+            ...preferences,
+            language: e.target.value
+        });
+    };
+
+    // Handle notification switches.
+    const handleNotificationChange = (id, checked) => {
+        handleSavePreferences({
+            ...preferences,
+            [id]: checked
         });
     };
 
@@ -672,24 +722,30 @@ const Settings = () => {
 
                         <Divider sx={{ my: 3 }} />
 
+                        {preferencesError && (
+                            <Alert severity="error" sx={{ mb: 2 }}>
+                                {preferencesError}
+                            </Alert>
+                        )}
+
                         {[
                             {
-                                id: "email",
+                                id: "emailNotifications",
                                 title: t("emailNotifications"),
                                 description: t("emailNotificationsDescription")
                             },
                             {
-                                id: "dueDate",
+                                id: "dueDateReminders",
                                 title: t("dueDateReminders"),
                                 description: t("dueDateRemindersDescription")
                             },
                             {
-                                id: "reservations",
+                                id: "reservationUpdates",
                                 title: t("reservationUpdates"),
                                 description: t("reservationUpdatesDescription")
                             },
                             {
-                                id: "newBooks",
+                                id: "newBookNotifications",
                                 title: t("newBookNotifications"),
                                 description: t("newBookNotificationsDescription")
                             }
@@ -706,7 +762,12 @@ const Settings = () => {
                                 </Box>
 
                                 <Switch
-                                    checked={notifications[item.id]}
+                                    checked={preferences[item.id]}
+                                    disabled={
+                                        preferencesLoading ||
+                                        preferencesSaving ||
+                                        Boolean(preferencesError)
+                                    }
                                     onChange={(e) =>
                                         handleNotificationChange(
                                             item.id,
@@ -716,6 +777,12 @@ const Settings = () => {
                                 />
                             </Box>
                         ))}
+
+                        {preferencesSaving && (
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+                                Saving preferences...
+                            </Typography>
+                        )}
                     </Box>
                 );
 
@@ -782,11 +849,22 @@ const Settings = () => {
 
                         <Divider sx={{ my: 3 }} />
 
+                        {preferencesError && (
+                            <Alert severity="error" sx={{ mb: 2 }}>
+                                {preferencesError}
+                            </Alert>
+                        )}
+
                         <TextField
                             select
                             label={t("selectLanguage")}
                             value={preferences.language}
                             onChange={handleLanguageChange}
+                            disabled={
+                                preferencesLoading ||
+                                preferencesSaving ||
+                                Boolean(preferencesError)
+                            }
                             fullWidth
                         >
                             <MenuItem value="English">English</MenuItem>
@@ -795,7 +873,9 @@ const Settings = () => {
                         </TextField>
 
                         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-                            {t("languageSaved")}
+                            {preferencesSaving
+                                ? "Saving preferences..."
+                                : t("languageSaved")}
                         </Typography>
                     </Box>
                 );
