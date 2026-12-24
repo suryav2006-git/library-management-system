@@ -287,9 +287,11 @@ const MyReservation = () => {
             {/* Loading */}
             {loading && (
                 <Box
-                    display="flex"
-                    justifyContent="center"
-                    py={5}
+                    sx={{
+                        display: "flex",
+                        justifyContent: "center",
+                        py: 5
+                    }}
                 >
                     <CircularProgress />
                 </Box>
@@ -308,10 +310,7 @@ const MyReservation = () => {
                     <Grid container spacing={3}>
                         {filteredReservations.map((reservation) => (
                             <Grid
-                                item
-                                xs={12}
-                                md={6}
-                                lg={4}
+                                size={{ xs: 12, md: 6, lg: 4 }}
                                 key={reservation.id}
                             >
                                 <MyReservationCard

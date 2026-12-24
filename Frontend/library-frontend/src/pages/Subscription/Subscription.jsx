@@ -9,7 +9,14 @@ import {
     CircularProgress,
     Divider,
     Paper,
-    Typography
+    Typography,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TablePagination,
+    TableRow
 } from "@mui/material";
 
 import {
@@ -31,6 +38,13 @@ const Subscription = () => {
     const [plans, setPlans] = useState([]);
     const [subscription, setSubscription] = useState(null);
 
+    // Billing history state
+    const [payments, setPayments] = useState([]);
+    const [paymentTotal, setPaymentTotal] = useState(0);
+    const [paymentLoading, setPaymentLoading] = useState(true);
+    const [paymentHistoryError, setPaymentHistoryError] = useState("");
+    const [currentPage, setCurrentPage] = useState(0);
+
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [subscriptionError, setSubscriptionError] = useState("");
@@ -38,6 +52,7 @@ const Subscription = () => {
     const [initiatingPlanId, setInitiatingPlanId] = useState(null);
     const [paymentError, setPaymentError] = useState("");
 
+    // Fetch subscription plans and active subscription
     useEffect(() => {
         const fetchSubscriptionData = async () => {
             try {
@@ -45,9 +60,9 @@ const Subscription = () => {
                 setError("");
                 setSubscriptionError("");
 
-                // Fetch actual subscription plans
-                const plansResponse = await api.get("/api/subscription-plans");
-
+                const plansResponse = await api.get(
+                    "/api/subscription-plans"
+                );
 
                 const activePlans = Array.isArray(plansResponse.data)
                     ? plansResponse.data
@@ -61,7 +76,6 @@ const Subscription = () => {
 
                 setPlans(activePlans);
 
-                // Fetch the logged-in user's active subscription
                 try {
                     const subscriptionResponse = await api.get(
                         "/api/subscriptions/user/active"
@@ -102,6 +116,40 @@ const Subscription = () => {
         fetchSubscriptionData();
     }, []);
 
+    // Fetch authenticated user's payment history
+    useEffect(() => {
+        const fetchPayments = async () => {
+            try {
+                setPaymentLoading(true);
+                setPaymentHistoryError("");
+
+                const response = await api.get("/api/payments/my", {
+                    params: {
+                        page: currentPage,
+                        size: 10,
+                        sortBy: "createdAt",
+                        sortDir: "DESC"
+                    }
+                });
+
+                setPayments(response.data.content || []);
+                setPaymentTotal(response.data.totalElements || 0);
+            } catch (err) {
+                console.error("Payment history loading error:", err);
+
+                setPaymentHistoryError(
+                    err.response?.data?.message ||
+                    err.response?.data?.error ||
+                    "Unable to load payment history. Please try again."
+                );
+            } finally {
+                setPaymentLoading(false);
+            }
+        };
+
+        fetchPayments();
+    }, [currentPage]);
+
     const formatDate = (date) => {
         if (!date) return "—";
 
@@ -121,6 +169,14 @@ const Subscription = () => {
             maximumFractionDigits: 0
         }).format(plan.price ?? 0);
     };
+
+    // Payment amounts are stored in rupees by the backend
+    const formatPaymentAmount = (amount) =>
+        new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency: "INR",
+            minimumFractionDigits: 2
+        }).format(amount ?? 0);
 
     const hasActiveSubscription =
         subscription?.isActive === true &&
@@ -153,7 +209,6 @@ const Subscription = () => {
 
             // Redirect to Razorpay hosted checkout
             window.location.assign(checkoutUrl);
-
         } catch (err) {
             console.error("Payment initiation error:", err);
 
@@ -178,6 +233,21 @@ const Subscription = () => {
         if (!subscription.isValid) return "Invalid";
 
         return "Active";
+    };
+
+    const getPaymentStatusColor = (status) => {
+        switch (status) {
+            case "SUCCESS":
+                return "success";
+            case "FAILED":
+                return "error";
+            case "PENDING":
+                return "warning";
+            case "REFUNDED":
+                return "info";
+            default:
+                return "default";
+        }
     };
 
     return (
@@ -481,10 +551,7 @@ const Subscription = () => {
                     <Paper className="billing-history">
                         <Box className="billing-header">
                             <Box>
-                                <Typography
-                                    variant="h6"
-                                    fontWeight={700}
-                                >
+                                <Typography variant="h6" fontWeight={700}>
                                     Billing History
                                 </Typography>
 
@@ -506,10 +573,116 @@ const Subscription = () => {
 
                         <Divider sx={{ my: 2 }} />
 
-                        <Alert severity="info">
-                            Billing history will be available after we connect
-                            a secure, user-specific payment history endpoint.
-                        </Alert>
+                        {paymentLoading ? (
+                            <Box
+                                sx={{
+                                    display: "flex",
+                                    justifyContent: "center",
+                                    py: 4
+                                }}
+                            >
+                                <CircularProgress />
+                            </Box>
+                        ) : paymentHistoryError ? (
+                            <Alert severity="error">
+                                {paymentHistoryError}
+                            </Alert>
+                        ) : payments.length === 0 ? (
+                            <Alert severity="info">
+                                No payment records found.
+                            </Alert>
+                        ) : (
+                            <>
+                                <TableContainer>
+                                    <Table>
+                                        <TableHead>
+                                            <TableRow>
+                                                <TableCell>Date</TableCell>
+                                                <TableCell>
+                                                    Description
+                                                </TableCell>
+                                                <TableCell>Type</TableCell>
+                                                <TableCell>Amount</TableCell>
+                                                <TableCell>Gateway</TableCell>
+                                                <TableCell>Status</TableCell>
+                                                <TableCell>
+                                                    Reference
+                                                </TableCell>
+                                            </TableRow>
+                                        </TableHead>
+
+                                        <TableBody>
+                                            {payments.map((payment) => (
+                                                <TableRow
+                                                    key={payment.id}
+                                                    hover
+                                                >
+                                                    <TableCell>
+                                                        {formatDate(
+                                                            payment.createdAt
+                                                        )}
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        {payment.description ||
+                                                            "—"}
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        {payment.paymentType ||
+                                                            "—"}
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        <Typography
+                                                            fontWeight={600}
+                                                        >
+                                                            {formatPaymentAmount(
+                                                                payment.amount
+                                                            )}
+                                                        </Typography>
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        {payment.gateway || "—"}
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        <Chip
+                                                            size="small"
+                                                            label={
+                                                                payment.status ||
+                                                                "UNKNOWN"
+                                                            }
+                                                            color={getPaymentStatusColor(
+                                                                payment.status
+                                                            )}
+                                                        />
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        {payment.transactionId ||
+                                                            payment.gatewayPaymentId ||
+                                                            `#${payment.id}`}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </TableContainer>
+
+                                <TablePagination
+                                    component="div"
+                                    count={paymentTotal}
+                                    page={currentPage}
+                                    rowsPerPage={10}
+                                    rowsPerPageOptions={[10]}
+                                    onPageChange={(_, newPage) =>
+                                        setCurrentPage(newPage)
+                                    }
+                                />
+                            </>
+                        )}
                     </Paper>
                 </>
             )}
