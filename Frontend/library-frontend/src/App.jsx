@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import "./i18n.js";
 import './App.css'
 import BookPage from './pages/Book/BookPage'
 import Dashboard from './pages/Dashboard/Dashboard'

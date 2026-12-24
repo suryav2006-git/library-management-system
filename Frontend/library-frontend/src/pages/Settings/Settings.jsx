@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import {
     Alert,
@@ -35,9 +36,16 @@ import api from "../../config/api";
 import { useAppTheme } from "../../theme/ThemeContext";
 import "./Settings.css";
 
+const LANGUAGE_MAP = {
+    English: "en",
+    Tamil: "ta",
+    Hindi: "hi"
+};
+
 const Settings = () => {
 
     const { mode, toggleTheme } = useAppTheme();
+    const { t, i18n } = useTranslation();
 
     const [activeTab, setActiveTab] = useState("profile");
 
@@ -64,16 +72,37 @@ const Settings = () => {
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-    const [notifications, setNotifications] = useState({
-        email: true,
-        dueDate: true,
-        reservations: true,
-        newBooks: false
+    const [notifications, setNotifications] = useState(() => {
+        const savedNotifications = localStorage.getItem(
+            "libraryhub-notifications"
+        );
+
+        if (savedNotifications) {
+            try {
+                return {
+                    email: true,
+                    dueDate: true,
+                    reservations: true,
+                    newBooks: false,
+                    ...JSON.parse(savedNotifications)
+                };
+            } catch {
+                // Use default preferences if stored data is invalid.
+            }
+        }
+
+        return {
+            email: true,
+            dueDate: true,
+            reservations: true,
+            newBooks: false
+        };
     });
 
-    const [preferences, setPreferences] = useState({
-        language: "English"
-    });
+    const [preferences, setPreferences] = useState(() => ({
+        language:
+            localStorage.getItem("libraryhub-language") || "English"
+    }));
 
     const [message, setMessage] = useState({
         open: false,
@@ -249,27 +278,90 @@ const Settings = () => {
         }
     };
 
+    // Update language immediately and persist it.
+    const handleLanguageChange = (e) => {
+        const selectedLanguage = e.target.value;
+
+        setPreferences({
+            language: selectedLanguage
+        });
+
+        localStorage.setItem(
+            "libraryhub-language",
+            selectedLanguage
+        );
+
+        i18n.changeLanguage(
+            LANGUAGE_MAP[selectedLanguage] || "en"
+        );
+    };
+
+    // Persist notification preferences.
+    const handleNotificationChange = (id, checked) => {
+        setNotifications((previous) => {
+            const updatedNotifications = {
+                ...previous,
+                [id]: checked
+            };
+
+            localStorage.setItem(
+                "libraryhub-notifications",
+                JSON.stringify(updatedNotifications)
+            );
+
+            return updatedNotifications;
+        });
+    };
+
     const settingsMenu = [
         {
-            title: "General",
+            title: t("general"),
             items: [
-                { id: "profile", label: "My Profile", icon: <Person /> },
-                { id: "account", label: "Account", icon: <ManageAccounts /> }
+                {
+                    id: "profile",
+                    label: t("myProfile"),
+                    icon: <Person />
+                },
+                {
+                    id: "account",
+                    label: t("account"),
+                    icon: <ManageAccounts />
+                }
             ]
         },
         {
-            title: "Preferences",
+            title: t("preferences"),
             items: [
-                { id: "appearance", label: "Appearance", icon: <Palette /> },
-                { id: "notifications", label: "Notifications", icon: <Notifications /> },
-                { id: "preferences", label: "Language", icon: <Language /> }
+                {
+                    id: "appearance",
+                    label: t("appearance"),
+                    icon: <Palette />
+                },
+                {
+                    id: "notifications",
+                    label: t("notifications"),
+                    icon: <Notifications />
+                },
+                {
+                    id: "preferences",
+                    label: t("language"),
+                    icon: <Language />
+                }
             ]
         },
         {
-            title: "Security & Support",
+            title: t("securitySupport"),
             items: [
-                { id: "security", label: "Security", icon: <Security /> },
-                { id: "support", label: "Help & Support", icon: <Help /> }
+                {
+                    id: "security",
+                    label: t("security"),
+                    icon: <Security />
+                },
+                {
+                    id: "support",
+                    label: t("helpSupport"),
+                    icon: <Help />
+                }
             ]
         }
     ];
@@ -286,7 +378,7 @@ const Settings = () => {
                 return (
                     <Box>
                         <Typography variant="h5" className="settings-heading">
-                            My Profile
+                            {t("myProfile")}
                         </Typography>
 
                         <Typography className="settings-description">
@@ -525,7 +617,7 @@ const Settings = () => {
                 return (
                     <Box>
                         <Typography variant="h5" className="settings-heading">
-                            Appearance
+                            {t("appearance")}
                         </Typography>
 
                         <Typography className="settings-description">
@@ -537,7 +629,7 @@ const Settings = () => {
                         <Box className="settings-option">
                             <Box>
                                 <Typography fontWeight={600}>
-                                    Dark Mode
+                                    {t("darkMode")}
                                 </Typography>
 
                                 <Typography variant="body2" color="text.secondary">
@@ -552,7 +644,11 @@ const Settings = () => {
                         </Box>
 
                         <Chip
-                            label={mode === "dark" ? "Dark Mode Selected" : "Light Mode Selected"}
+                            label={
+                                mode === "dark"
+                                    ? t("darkModeSelected")
+                                    : t("lightModeSelected")
+                            }
                             color="primary"
                             sx={{ mt: 3 }}
                         />
@@ -567,11 +663,11 @@ const Settings = () => {
                 return (
                     <Box>
                         <Typography variant="h5" className="settings-heading">
-                            Notifications
+                            {t("notifications")}
                         </Typography>
 
                         <Typography className="settings-description">
-                            Notification preferences (currently session-only).
+                            {t("notificationDescription")}
                         </Typography>
 
                         <Divider sx={{ my: 3 }} />
@@ -579,23 +675,23 @@ const Settings = () => {
                         {[
                             {
                                 id: "email",
-                                title: "Email Notifications",
-                                description: "Receive updates through email."
+                                title: t("emailNotifications"),
+                                description: t("emailNotificationsDescription")
                             },
                             {
                                 id: "dueDate",
-                                title: "Book Due Date Reminders",
-                                description: "Get reminders before book return dates."
+                                title: t("dueDateReminders"),
+                                description: t("dueDateRemindersDescription")
                             },
                             {
                                 id: "reservations",
-                                title: "Reservation Updates",
-                                description: "Receive updates about your reservations."
+                                title: t("reservationUpdates"),
+                                description: t("reservationUpdatesDescription")
                             },
                             {
                                 id: "newBooks",
-                                title: "New Book Notifications",
-                                description: "Get notified about newly added books."
+                                title: t("newBookNotifications"),
+                                description: t("newBookNotificationsDescription")
                             }
                         ].map((item) => (
                             <Box className="settings-option" key={item.id}>
@@ -612,10 +708,10 @@ const Settings = () => {
                                 <Switch
                                     checked={notifications[item.id]}
                                     onChange={(e) =>
-                                        setNotifications((previous) => ({
-                                            ...previous,
-                                            [item.id]: e.target.checked
-                                        }))
+                                        handleNotificationChange(
+                                            item.id,
+                                            e.target.checked
+                                        )
                                     }
                                 />
                             </Box>
@@ -627,7 +723,7 @@ const Settings = () => {
                 return (
                     <Box>
                         <Typography variant="h5" className="settings-heading">
-                            Security & Privacy
+                            {t("securitySupport")}
                         </Typography>
 
                         <Typography className="settings-description">
@@ -677,33 +773,29 @@ const Settings = () => {
                 return (
                     <Box>
                         <Typography variant="h5" className="settings-heading">
-                            Language Preferences
+                            {t("language")} {t("preferences")}
                         </Typography>
 
                         <Typography className="settings-description">
-                            Select your preferred application language.
+                            {t("languageDescription")}
                         </Typography>
 
                         <Divider sx={{ my: 3 }} />
 
                         <TextField
                             select
-                            label="Select Language"
+                            label={t("selectLanguage")}
                             value={preferences.language}
-                            onChange={(e) =>
-                                setPreferences({
-                                    language: e.target.value
-                                })
-                            }
+                            onChange={handleLanguageChange}
                             fullWidth
                         >
                             <MenuItem value="English">English</MenuItem>
-                            <MenuItem value="Tamil">Tamil</MenuItem>
-                            <MenuItem value="Hindi">Hindi</MenuItem>
+                            <MenuItem value="Tamil">தமிழ் (Tamil)</MenuItem>
+                            <MenuItem value="Hindi">हिन्दी (Hindi)</MenuItem>
                         </TextField>
 
                         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-                            Language selection is currently session-only.
+                            {t("languageSaved")}
                         </Typography>
                     </Box>
                 );
@@ -712,7 +804,7 @@ const Settings = () => {
                 return (
                     <Box>
                         <Typography variant="h5" className="settings-heading">
-                            Help & Support
+                            {t("helpSupport")}
                         </Typography>
 
                         <Typography className="settings-description">
@@ -755,11 +847,11 @@ const Settings = () => {
             <Box className="settings-header">
                 <Box>
                     <Typography variant="h4" fontWeight={700}>
-                        Settings
+                        {t("settings")}
                     </Typography>
 
                     <Typography color="text.secondary">
-                        Manage your LibraryHub account and preferences.
+                        {t("settingsDescription")}
                     </Typography>
                 </Box>
 
