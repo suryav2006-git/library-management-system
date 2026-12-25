@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.surya.exception.BookAlreadyAvailableException;
 import com.surya.exception.ReservationLimitExceededException;
+import com.surya.exception.UserException;
 
 import com.surya.payload.response.ApiResponse;
 
@@ -66,6 +67,20 @@ public class GlobalException {
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiResponse(e.getMessage(), false));
+    }
+
+    @ExceptionHandler(UserException.class)
+    public ResponseEntity<ApiResponse> handleUserException(UserException e) {
+
+        String message = e.getMessage();
+
+        if ("Email Id Already Registered".equals(message)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new ApiResponse(message, false));
+        }
+
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ApiResponse(message, false));
     }
 
 }

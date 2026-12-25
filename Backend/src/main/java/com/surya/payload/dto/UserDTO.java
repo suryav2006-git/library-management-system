@@ -9,6 +9,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 @Data
 @Builder
@@ -21,7 +22,9 @@ public class UserDTO {
     @NotNull(message = "Email is Mandatory")
     private String email;
 
+
     @NotNull(message = "Password is Mandatory")
+    @ToString.Exclude
     private String password;
 
     private String phone;

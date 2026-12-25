@@ -66,7 +66,7 @@ public class AuthServiceImpl implements AuthService{
         UserDetails userDetails = customUserServiceImplementation.loadUserByUsername(username);
         
         if(userDetails == null) {
-            throw new UserException("User Not Found With Email" + password);
+            throw new UserException("User Not Found With Email");
         }
         if(!passwordEncoder.matches(password, userDetails.getPassword())) {
             throw new UserException("Invalid Password");
@@ -113,7 +113,7 @@ public class AuthServiceImpl implements AuthService{
 
         User user = userRepository.findByEmail(email);
         if(user == null) {
-            throw new UserException("User Not Found With Email" + email);
+            throw new UserException("User Not Found With Email");
         }
 
         String token = UUID.randomUUID().toString();
