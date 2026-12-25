@@ -59,9 +59,10 @@ public SecurityFilterChain securityFilterChain(
                 CorsConfiguration cfg = new CorsConfiguration();
                 cfg.setAllowCredentials(true);
                 cfg.setAllowedOrigins(
-                        Arrays.asList(
-                                "http://localhost:5173",
-                                "https://mrstudieshelperlibrary.com"));
+                    Arrays.asList(
+                            "http://localhost:5173",
+                            "https://mrstudieshelperlibrary.com",
+                            "https://library-management-system-plum-kappa.vercel.app"));
                 cfg.setAllowedMethods(Collections.singletonList("*"));
                 cfg.setAllowedHeaders(Collections.singletonList("*"));
                 cfg.setExposedHeaders(Collections.singletonList("Authorization"));
