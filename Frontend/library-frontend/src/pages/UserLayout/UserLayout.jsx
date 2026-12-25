@@ -1,6 +1,5 @@
-
-import { Box, Toolbar } from "@mui/material";
-import { Outlet } from "react-router";
+import { Box, Toolbar, CircularProgress, Typography, Button } from "@mui/material";
+import { Navigate, Outlet } from "react-router";
 import UserSidebar from "./UserSidebar";
 import Navbar from "./Navbar";
 import { useEffect, useRef, useState } from "react";
@@ -11,36 +10,72 @@ const drawerWidth = 280;
 
 const UserLayout = () => {
     const [sidebarOpen, setSidebarOpen] = useState(true);
+    const [authStatus, setAuthStatus] = useState("checking");
+    const [retryCount, setRetryCount] = useState(0);
     const menuButtonRef = useRef(null);
 
     useEffect(() => {
-        const loadUserLanguage = async () => {
+        let active = true;
+
+        const verifyAuthentication = async () => {
             const token = sessionStorage.getItem("jwt");
 
-            if (!token) return;
+            if (!token) {
+                if (active) setAuthStatus("unauthenticated");
+                return;
+            }
 
             try {
-                const { data } = await api.get("/api/users/preferences");
+                // Validate the JWT with the backend.
+                await api.get("/api/users/profile");
 
-                const languageMap = {
-                    English: "en",
-                    Tamil: "ta",
-                    Hindi: "hi",
-                };
+                if (!active) return;
 
-                await i18n.changeLanguage(
-                    languageMap[data.language] || "en"
-                );
+                setAuthStatus("authenticated");
+
+                // Load the user's saved language preference.
+                try {
+                    const { data } = await api.get("/api/users/preferences");
+
+                    if (!active) return;
+
+                    const languageMap = {
+                        English: "en",
+                        Tamil: "ta",
+                        Hindi: "hi",
+                    };
+
+                    await i18n.changeLanguage(
+                        languageMap[data.language] || "en"
+                    );
+                } catch (error) {
+                    console.error(
+                        "Failed to load saved language:",
+                        error.response?.data || error.message
+                    );
+                }
             } catch (error) {
-                console.error(
-                    "Failed to load saved language:",
-                    error.response?.data || error.message
-                );
+                if (!active) return;
+
+                if (error.response?.status === 401) {
+                    sessionStorage.removeItem("jwt");
+                    setAuthStatus("unauthenticated");
+                } else {
+                    console.error(
+                        "Authentication verification failed:",
+                        error.response?.data || error.message
+                    );
+                    setAuthStatus("error");
+                }
             }
         };
 
-        loadUserLanguage();
-    }, []);
+        verifyAuthentication();
+
+        return () => {
+            active = false;
+        };
+    }, [retryCount]);
 
     const handleDrawerToggle = () => {
         if (sidebarOpen) {
@@ -53,6 +88,62 @@ const UserLayout = () => {
     const handleDrawerClose = () => {
         setSidebarOpen(false);
     };
+
+    if (authStatus === "checking") {
+        return (
+            <Box
+                sx={{
+                    minHeight: "100vh",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 2,
+                }}
+            >
+                <CircularProgress />
+                <Typography>Verifying authentication...</Typography>
+            </Box>
+        );
+    }
+
+    if (authStatus === "unauthenticated") {
+        return <Navigate to="/login" replace />;
+    }
+
+    if (authStatus === "error") {
+        return (
+            <Box
+                sx={{
+                    minHeight: "100vh",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 2,
+                    p: 3,
+                }}
+            >
+                <Typography variant="h6">
+                    Unable to verify your login
+                </Typography>
+
+                <Typography color="text.secondary">
+                    Please check your internet connection or try again.
+                </Typography>
+
+                <Button
+                    variant="contained"
+                    onClick={() => {
+                        setAuthStatus("checking");
+                        setRetryCount((count) => count + 1);
+                    }}
+                >
+                    Retry
+                </Button>
+            </Box>
+        );
+    }
 
     return (
         <Box

@@ -30,16 +30,39 @@ const Signup = () => {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
 
+    const [emailError, setEmailError] = useState("");
+    const [passwordError, setPasswordError] = useState("");
+
     const handleSignup = async (e) => {
         e.preventDefault();
 
         setError("");
+        setEmailError("");
+        setPasswordError("");
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const trimmedEmail = email.trim();
+
+        let isValid = true;
+
+        if (!emailRegex.test(trimmedEmail)) {
+            setEmailError("Please enter a valid email address.");
+            isValid = false;
+        }
+
+        if (password.length < 8) {
+            setPasswordError("Password must contain at least 8 characters.");
+            isValid = false;
+        }
+
+        if (!isValid) return;
+
         setLoading(true);
 
         try {
             const response = await api.post("/auth/signup", {
                 fullName,
-                email,
+                email: trimmedEmail,
                 phone,
                 password,
             });
@@ -50,14 +73,12 @@ const Signup = () => {
                 throw new Error("Authentication token was not received.");
             }
 
-            // Store authentication details
             sessionStorage.setItem("jwt", jwt);
             sessionStorage.setItem("user", JSON.stringify(user));
 
             console.log("Signup successful!");
             console.log("User:", user);
 
-            // Navigate to Dashboard
             navigate("/");
 
         } catch (err) {
@@ -143,7 +164,12 @@ const Signup = () => {
                         label="Email Address"
                         type="email"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => {
+                            setEmail(e.target.value);
+                            setEmailError("");
+                        }}
+                        error={Boolean(emailError)}
+                        helperText={emailError}
                         required
                         margin="normal"
                     />
@@ -162,7 +188,13 @@ const Signup = () => {
                         label="Password"
                         type="password"
                         value={password}
-                        onChange={(e) => setPassword(e.target.value)}
+                        onChange={(e) => {
+                            setPassword(e.target.value);
+                            setPasswordError("");
+                        }}
+                        error={Boolean(passwordError)}
+                        helperText={passwordError || "Minimum 8 characters required"}
+                        inputProps={{ minLength: 8, maxLength: 72 }}
                         required
                         margin="normal"
                     />
